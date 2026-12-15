@@ -50,10 +50,10 @@ button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(
 <body>
 <main id="app"></main>
 <div id="toast"></div>
+<script src="config.js"></script>
 <script>
-// ===== 設定（Supabaseの値に置き換える） =====
-const SB_URL='https://ufcejbeecjmeeokhljww.supabase.co/rest/v1/';
-const SB_KEY='sb_publishable_XJsp7L_aKSCh0iGD0fpe7Q_hxpqc2GY';
+// ===== 設定は config.js から読み込む =====
+const SB_URL=(window.SB_CONFIG||{}).url||'',SB_KEY=(window.SB_CONFIG||{}).key||'';
 // ===== Supabase接続（関数経由。テーブルへ直接はアクセスしない） =====
 let pend=0;
 async function rpc(fn,args){const h={'Content-Type':'application/json',apikey:SB_KEY};if(SB_KEY.startsWith('eyJ'))h.Authorization='Bearer '+SB_KEY;
@@ -94,7 +94,7 @@ function msg(t){const e=$('#err');if(e)e.textContent=t;['login','create'].forEac
 async function enter(create){const id=$('#id').value.trim(),pw=$('#pw').value;
  if(id.length<3||pw.length<8)return msg('IDは3文字以上、パスは8文字以上にしてください');
  $('#login').disabled=true;$('#err').textContent='確認中…';
- if(SB_URL.startsWith('YOUR')||SB_KEY.startsWith('YOUR'))return msg('index.htmlの設定（SB_URL / SB_KEY）が未入力です');db=SBDB;
+ if(!SB_URL||!SB_KEY||SB_URL.startsWith('YOUR')||SB_KEY.startsWith('YOUR'))return msg('config.jsの設定が未入力です');db=SBDB;
  try{const dv=await derive(id,pw);P='rooms/'+dv.room+'/events';KEY=dv.key;RID=id;PW=pw;
   const s=await db.doc(P+'/_check').get();
   if(create){if(s.exists){await sleep(800);return msg('このIDは既に使われています')}
