@@ -72,6 +72,10 @@ const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const THEME_KEY='warikan-theme';
+function getTheme(){try{const v=localStorage.getItem(THEME_KEY);return v==='light'||v==='dark'?v:'system'}catch{return 'system'}}
+function applyTheme(v){if(v==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',v)}
+applyTheme(getTheme());
 const idHash=async id=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode('warikan-id-v1:'+id)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const te=new TextEncoder(),td=new TextDecoder();
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -129,6 +133,7 @@ function setView(){const t=S.ra+S.rb;
  <div class="mut" style="margin-top:12px">支払い比率（${esc(S.a)} : ${esc(S.b)}）</div>
  <div class="row"><input data-s="ra" type="number" inputmode="decimal" min="0.1" step="any" value="${S.ra}"><b>:</b><input data-s="rb" type="number" inputmode="decimal" min="0.1" step="any" value="${S.rb}"></div>
  <div class="mut" style="margin-top:8px">「共用分」を立て替えたとき、相手からもらう額：<div style="padding-left:16px">${esc(S.a)}が払った → 全額の${pct(S.rb/t)}<br>${esc(S.b)}が払った → 全額の${pct(S.ra/t)}</div></div></div>
+ <div class="card"><div class="mut">表示モード</div><div class="seg">${[['light','ライト'],['dark','ダーク'],['system','システム']].map(([v,l])=>`<button type="button" data-act="theme" data-v="${v}" class="${getTheme()===v?'on':''}" aria-pressed="${getTheme()===v}">${l}</button>`).join('')}</div></div>
  <button class="d" data-act="logout" style="width:100%">ログアウト</button></div>`}
 const settleCard=e=>{const c=calc(e);return`<div class="row" style="margin:0"><span class="big" style="font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${settleText(c.bal)}</span><span class="sp mut" style="white-space:nowrap">${e.items.length}品目　${yen(c.total)}</span></div>`};
 const refreshSettle=()=>{const x=$('#settle');if(x&&EV[cur])x.innerHTML=settleCard(EV[cur])};
@@ -178,6 +183,7 @@ async function swEnd(){if(!sw)return;const{c,on,dx}=sw;sw=null;if(!on)return;swi
  else{const e=EV[cur],i=+c.dataset.i,it=e?.items[i];if(it&&await ask(`「${it.name||'（名称なし）'}」を削除しますか？`)){e.items.splice(i,1);save(cur)}}}
 app.addEventListener('pointerup',swEnd);app.addEventListener('pointercancel',swEnd);
 app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,d=b.dataset,e=EV[cur];
+ if(a==='theme'){const v=d.v;if(!['light','dark','system'].includes(v))return;try{localStorage.setItem(THEME_KEY,v)}catch{toast('表示モードを保存できません')}applyTheme(v);return render()}
  if(a==='logout')return logout();
  if(a==='newev')return askText('イベント名').then(n=>{if(!n)return;const id=crypto.randomUUID().slice(0,8);EV[id]={name:n,created:Date.now(),items:[]};cur=id;view='edit';save(id)});
  if(a==='set'){view='set';return render()}
