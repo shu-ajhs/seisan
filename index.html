@@ -53,11 +53,11 @@ button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(
 <script src="config.js"></script>
 <script>
 // ===== 設定は config.js から読み込む =====
-const SB_URL=(window.SB_CONFIG||{}).url||'',SB_KEY=(window.SB_CONFIG||{}).key||'';
+const SB_URL=((window.SB_CONFIG||{}).url||'').replace(/\/+$/,''),SB_KEY=(window.SB_CONFIG||{}).key||'';
 // ===== Supabase接続（関数経由。テーブルへ直接はアクセスしない） =====
 let pend=0;
 async function rpc(fn,args){const h={'Content-Type':'application/json',apikey:SB_KEY};if(SB_KEY.startsWith('eyJ'))h.Authorization='Bearer '+SB_KEY;
- const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args),cache:'no-store'});
+ const r=await fetch(SB_URL+'/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args),cache:'no-store'});
  if(!r.ok){const body=await r.json().catch(()=>({}));throw new Error(r.status+' '+(body.code||body.message||''))}const t=await r.text();return t?JSON.parse(t):null}
 const split=p=>{const a=p.split('/');return{room:a[1],id:a[3]}};
 const wr=async f=>{pend++;try{return await f()}finally{pend--}};
