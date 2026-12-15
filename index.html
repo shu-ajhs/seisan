@@ -89,7 +89,8 @@ function loginView(m=''){app.innerHTML=`<div class="sc"><div class="big" style="
 <div class="card"><div class="lb">ID</div><div class="row" style="margin-top:2px"><input id="id" placeholder="ID（3文字以上）" autocomplete="username"></div>
 <div class="lb">パス</div><div class="row" style="margin-top:2px"><input id="pw" type="password" placeholder="パス（8文字以上）" autocomplete="current-password"></div>
 <div class="err" id="err">${esc(m)}</div>
-<div class="row"><button class="p" id="login" style="flex:1">ログイン</button></div></div></div>`}
+<div class="row"><button class="p" id="login" style="flex:1">ログイン</button></div>
+<div style="text-align:center;margin:12px 0 4px"><button type="button" id="create" style="border:0;background:transparent;color:var(--ac);text-decoration:underline;text-underline-offset:3px;padding:6px 10px">新規ユーザ作成</button></div></div></div>`}
 function msg(t){const e=$('#err');if(e)e.textContent=t;['login','create'].forEach(i=>{const b=$('#'+i);if(b)b.disabled=false})}
 async function enter(create){const id=$('#id').value.trim(),pw=$('#pw').value;
  if(id.length<3||pw.length<8)return msg('IDは3文字以上、パスは8文字以上にしてください');
