@@ -58,7 +58,7 @@ const SB_URL=(window.SB_CONFIG||{}).url||'',SB_KEY=(window.SB_CONFIG||{}).key||'
 let pend=0;
 async function rpc(fn,args){const h={'Content-Type':'application/json',apikey:SB_KEY};if(SB_KEY.startsWith('eyJ'))h.Authorization='Bearer '+SB_KEY;
  const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args),cache:'no-store'});
- if(!r.ok)throw new Error(r.status);const t=await r.text();return t?JSON.parse(t):null}
+ if(!r.ok){const body=await r.json().catch(()=>({}));throw new Error(r.status+' '+(body.code||body.message||''))}const t=await r.text();return t?JSON.parse(t):null}
 const split=p=>{const a=p.split('/');return{room:a[1],id:a[3]}};
 const wr=async f=>{pend++;try{return await f()}finally{pend--}};
 const SBDB={
@@ -72,9 +72,10 @@ const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const idHash=async id=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode('warikan-id-v1:'+id)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const te=new TextEncoder(),td=new TextDecoder();
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const DEF={a:'shu',b:'mari',ra:1,rb:2};let S={...DEF};let PW='',db=null,KEY=null,P='',RID='',EV={},cur=null,view='list',unsub=null,armed=null;
+const DEF={a:'shu',b:'mari',ra:1,rb:2};let S={...DEF};let db=null,KEY=null,P='',RID='',EV={},cur=null,view='list',unsub=null,armed=null;
 async function derive(id,pw){const m=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveBits']);
  const b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:te.encode('warikan:'+id),iterations:250000,hash:'SHA-256'},m,512));
  return{key:await crypto.subtle.importKey('raw',b.slice(0,32),'AES-GCM',false,['encrypt','decrypt']),room:[...b.slice(32)].map(x=>x.toString(16).padStart(2,'0')).join('')}}
@@ -89,25 +90,25 @@ function loginView(m=''){app.innerHTML=`<div class="sc"><div class="big" style="
 <div class="card"><div class="lb">ID</div><div class="row" style="margin-top:2px"><input id="id" placeholder="ID（3文字以上）" autocomplete="username"></div>
 <div class="lb">パス</div><div class="row" style="margin-top:2px"><input id="pw" type="password" placeholder="パス（8文字以上）" autocomplete="current-password"></div>
 <div class="err" id="err">${esc(m)}</div>
-<div class="row"><button class="p" id="login" style="flex:1">ログイン</button></div>
-<div style="text-align:center;margin:12px 0 4px"><button type="button" id="create" style="border:0;background:transparent;color:var(--ac);text-decoration:underline;text-underline-offset:3px;padding:6px 10px">新規ユーザ作成</button></div></div></div>`}
+<div class="row"><button class="p" id="login" style="flex:1">ログイン</button></div><div style="text-align:center;margin:10px 0"><button type="button" id="create" style="border:0;background:transparent;color:var(--ac);text-decoration:underline">新規ユーザ作成</button></div></div></div>`}
 function msg(t){const e=$('#err');if(e)e.textContent=t;['login','create'].forEach(i=>{const b=$('#'+i);if(b)b.disabled=false})}
 async function enter(create){const id=$('#id').value.trim(),pw=$('#pw').value;
  if(id.length<3||pw.length<8)return msg('IDは3文字以上、パスは8文字以上にしてください');
  $('#login').disabled=true;$('#err').textContent='確認中…';
  if(!SB_URL||!SB_KEY||SB_URL.startsWith('YOUR')||SB_KEY.startsWith('YOUR'))return msg('config.jsの設定が未入力です');db=SBDB;
- try{const dv=await derive(id,pw);P='rooms/'+dv.room+'/events';KEY=dv.key;RID=id;PW=pw;
+ try{const dv=await derive(id,pw);P='rooms/'+dv.room+'/events';KEY=dv.key;RID=id;$('#pw').value='';
   const s=await db.doc(P+'/_check').get();
-  if(create){if(s.exists){await sleep(800);return msg('このIDは既に使われています')}
-   await db.doc(P+'/_check').set(await seal({ok:'warikan'}))}
-  else if(!s.exists){await sleep(800);if(!await ask('このID・パスのデータはありません。新規作成しますか？','作成'))return msg('IDまたはパスが違います');await db.doc(P+'/_check').set(await seal({ok:'warikan'}))}
+  if(create){if(s.exists)return msg('このID・パスの組み合わせは既に登録されています');
+   const result=await rpc('register_user',{p_user_hash:await idHash(id),p_room:dv.room,p_check:await seal({ok:'warikan'})});
+   if(result!==true)return msg('このIDは既に登録されています')}
+  else if(!s.exists){await sleep(800);return msg('IDまたはパスが違います')}
   else{let ok=false;try{ok=(await unseal(s.data())).ok==='warikan'}catch{}if(!ok)return msg('IDまたはパスが違います')}
-  start()}catch(e){msg('接続に失敗しました')}}
+  start()}catch(e){console.error('RPC error',e);msg('接続に失敗しました（'+String(e.message||'不明')+'）')}}
 function start(){if(unsub)unsub();view='list';
  unsub=db.collection(P).onSnapshot(async snap=>{const m={};let st=null;
   for(const d of snap.docs){if(d.id==='_check')continue;try{if(d.id==='_settings')st=await unseal(d.data());else m[d.id]=await unseal(d.data())}catch{}}
   for(const k in m)if(!m[k].created)m[k].created=m[k].updated||0;if(st)S={...DEF,...st};EV=m;if(view==='edit'&&!EV[cur])view='list';if(!busy())render()});render()}
-function logout(){if(unsub)unsub();unsub=null;KEY=null;PW='';EV={};S={...DEF};cur=null;loginView()}
+function logout(){if(unsub)unsub();unsub=null;KEY=null;EV={};S={...DEF};cur=null;loginView()}
 const sorted=()=>Object.entries(EV).sort((a,b)=>(b[1].created||b[1].updated||0)-(a[1].created||a[1].updated||0));
 let lastV='';const busy=()=>{const a=document.activeElement;return a&&app.contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName)};
 function render(){if(!KEY)return;const o=document.querySelector('.sc'),y=o&&lastV===view?o.scrollTop:0;
@@ -144,13 +145,14 @@ function askText(title){return new Promise(r=>{const m=document.createElement('d
  const x=m.querySelector('#mtx'),done=v=>{m.remove();r(v)},ok=()=>{const v=x.value.trim();if(!v){x.focus();return}done(v)};
  m.onclick=e=>{const b=e.target.closest('button');if(b)b.dataset.v==='1'?ok():done(null);else if(e.target===m)done(null)};
  x.onkeydown=e=>{if(e.key==='Enter')ok()};document.body.appendChild(m);x.focus()})}
+function askPassword(){return new Promise(resolve=>{const m=document.createElement('div');m.className='mod';m.innerHTML='<div class="box"><p>現在のパスワードを入力してください</p><div class="row"><input type="password" autocomplete="current-password" style="width:100%"></div><div class="row"><button type="button" data-v="0" style="flex:1">キャンセル</button><button type="button" class="p" data-v="1" style="flex:1">OK</button></div></div>';const x=m.querySelector('input');const done=ok=>{const v=ok?x.value:null;x.value='';m.remove();resolve(v)};m.addEventListener('click',e=>{const b=e.target.closest('button');if(b)done(b.dataset.v==='1');else if(e.target===m)done(false)});x.addEventListener('keydown',e=>{if(e.key==='Enter')done(true)});document.body.appendChild(m);x.focus()})}
 async function migrate(nid,npw){const d=await derive(nid,npw),nP='rooms/'+d.room+'/events',oldK=KEY,oP=P;
  try{if((await db.doc(nP+'/_check').get()).exists)return toast('この組み合わせは既に使われています')}catch{return toast('変更に失敗しました')}
  const docs=[['_check',{ok:'warikan'}],['_settings',S],...Object.entries(EV)];
- KEY=d.key;try{for(const[id,x]of docs)await db.doc(nP+'/'+id).set(await seal(x))}catch{KEY=oldK;return toast('変更に失敗しました')}
+ KEY=d.key;try{for(const[id,x]of docs)await db.doc(nP+'/'+id).set(await seal(x));const moved=await rpc('move_user',{p_old_hash:await idHash(RID),p_old_room:oP.split('/')[1],p_new_hash:await idHash(nid),p_new_room:d.room});if(!moved)throw new Error('ID登録情報の変更に失敗')}catch{KEY=oldK;return toast('変更に失敗しました')}
  if(unsub)unsub();for(const[id]of docs)try{await db.doc(oP+'/'+id).delete()}catch{}
- P=nP;RID=nid;PW=npw;start();view='set';render();toast('変更しました')}
-const renameId=nid=>{nid=nid.trim();if(nid.length<3)return toast('IDは3文字以上にしてください');if(nid===RID)return;return migrate(nid,PW)};
+ P=nP;RID=nid;start();view='set';render();toast('変更しました')}
+const renameId=async nid=>{nid=nid.trim();if(nid.length<3)return toast('IDは3文字以上にしてください');if(nid===RID)return;const pw=await askPassword();if(pw===null)return;const d=await derive(RID,pw);if(d.room!==P.split('/')[1])return toast('現在のパスワードが違います');return migrate(nid,pw)};
 const changePw=np=>migrate(RID,np);
 function showSum(id){const e=EV[id];if(!e)return;
  const sec=(f,t,p)=>{const r=e.items.filter(it=>it.payer===p),v=r.reduce((x,it)=>x+rcv(it),0);
