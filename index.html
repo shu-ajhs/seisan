@@ -45,6 +45,11 @@ button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(
 .fin{margin-top:14px;padding-top:8px;border-top:2px solid var(--line);font-weight:700;font-size:17px}
 .ev{-webkit-touch-callout:none}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:9}
+/* スケルトン */
+.skel{height:16px;background:var(--line);border-radius:5px;position:relative;overflow:hidden}
+.skel:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(150,150,150,.18),transparent);transform:translateX(-100%);animation:skel 1.4s infinite}
+@keyframes skel{to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.skel:after{animation:none}}
 </style>
 </head>
 <body>
@@ -65,8 +70,8 @@ const SBDB={
  doc:p=>({get:async()=>{const{room,id}=split(p);const d=await rpc('get_doc',{p_room:room,p_id:id});return{exists:d!=null,data:()=>d}},
   set:o=>wr(()=>{const{room,id}=split(p);return rpc('set_doc',{p_room:room,p_id:id,p_data:o})}),
   delete:()=>wr(()=>{const{room,id}=split(p);return rpc('del_doc',{p_room:room,p_id:id})})}),
- collection:p=>({onSnapshot:cb=>{const{room}=split(p);let stop=false,last='';
-  const tick=async()=>{if(stop||document.hidden||pend>0)return;try{const rows=await rpc('list_docs',{p_room:room}),j=JSON.stringify(rows);if(stop)return;if(j!==last){last=j;cb({docs:rows.map(r=>({id:r.id,data:()=>r.data}))})}}catch{}};
+ collection:p=>({onSnapshot:(cb,onError)=>{const{room}=split(p);let stop=false,last='';
+  const tick=async()=>{if(stop||document.hidden||pend>0)return;try{const rows=await rpc('list_docs',{p_room:room}),j=JSON.stringify(rows);if(stop)return;if(j!==last){last=j;cb({docs:rows.map(r=>({id:r.id,data:()=>r.data}))})}}catch(e){if(!stop&&onError)onError(e)}};
   tick();const t=setInterval(tick,4000);return()=>{stop=true;clearInterval(t)}}})};
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -108,11 +113,21 @@ async function enter(create){const id=$('#id').value.trim(),pw=$('#pw').value;
   else if(!s.exists){await sleep(800);return msg('IDまたはパスが違います')}
   else{let ok=false;try{ok=(await unseal(s.data())).ok==='warikan'}catch{}if(!ok)return msg('IDまたはパスが違います')}
   start()}catch(e){console.error('RPC error',e);msg('接続に失敗しました（'+String(e.message||'不明')+'）')}}
-function start(){if(unsub)unsub();view='list';
- unsub=db.collection(P).onSnapshot(async snap=>{const m={};let st=null;
+// ===== 初回読み込み =====
+let loadSeq=0,initialLoading=false;
+function skeletonView(){app.innerHTML=`<div class="hd"><b class="big">精算ツール</b></div><div class="sc" role="status" aria-label="イベントを読み込み中" aria-busy="true">
+ <div class="card"><div class="row" style="margin:0 0 12px"><div class="skel" style="width:45%;height:20px"></div><div class="sp skel" style="width:18%"></div></div>
+ <div class="row" style="margin:0"><div class="skel" style="width:55%"></div><div class="sp skel" style="width:22%"></div></div></div></div>`}
+function loadErrorView(){app.innerHTML=`<div class="hd"><b class="big">精算ツール</b></div><div class="sc"><div class="card" style="text-align:center;margin-top:20px">
+ <div class="big">読み込みに失敗しました</div><div class="mut" style="margin:8px 0 16px">通信環境を確認して、もう一度お試しください。</div>
+ <button class="p" data-act="retry" style="width:100%">再試行</button><button data-act="logout" style="width:100%;margin-top:8px">ログアウト</button></div></div>`}
+function start(){if(unsub)unsub();const seq=++loadSeq;view='list';initialLoading=true;skeletonView();
+ unsub=db.collection(P).onSnapshot(async snap=>{if(seq!==loadSeq)return;const m={};let st=null;
   for(const d of snap.docs){if(d.id==='_check')continue;try{if(d.id==='_settings')st=await unseal(d.data());else m[d.id]=await unseal(d.data())}catch{}}
-  for(const k in m)if(!m[k].created)m[k].created=m[k].updated||0;if(st)S={...DEF,...st};EV=m;if(view==='edit'&&!EV[cur])view='list';if(!busy())render()});render()}
-function logout(){if(unsub)unsub();unsub=null;KEY=null;EV={};S={...DEF};cur=null;loginView()}
+  if(seq!==loadSeq)return;
+  for(const k in m)if(!m[k].created)m[k].created=m[k].updated||0;if(st)S={...DEF,...st};EV=m;if(view==='edit'&&!EV[cur])view='list';initialLoading=false;if(!busy())render()
+ },e=>{if(seq!==loadSeq||!initialLoading)return;console.error('イベント一覧の取得に失敗しました',e);initialLoading=false;loadErrorView()})}
+function logout(){++loadSeq;initialLoading=false;if(unsub)unsub();unsub=null;KEY=null;EV={};S={...DEF};cur=null;loginView()}
 const sorted=()=>Object.entries(EV).sort((a,b)=>(b[1].created||b[1].updated||0)-(a[1].created||a[1].updated||0));
 let lastV='';const busy=()=>{const a=document.activeElement;return a&&app.contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName)};
 function render(){if(!KEY)return;const o=document.querySelector('.sc'),y=o&&lastV===view?o.scrollTop:0;
@@ -183,6 +198,7 @@ async function swEnd(){if(!sw)return;const{c,on,dx}=sw;sw=null;if(!on)return;swi
  else{const e=EV[cur],i=+c.dataset.i,it=e?.items[i];if(it&&await ask(`「${it.name||'（名称なし）'}」を削除しますか？`)){e.items.splice(i,1);save(cur)}}}
 app.addEventListener('pointerup',swEnd);app.addEventListener('pointercancel',swEnd);
 app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,d=b.dataset,e=EV[cur];
+ if(a==='retry')return start();
  if(a==='theme'){const v=d.v;if(!['light','dark','system'].includes(v))return;try{localStorage.setItem(THEME_KEY,v)}catch{toast('表示モードを保存できません')}applyTheme(v);return render()}
  if(a==='logout')return logout();
  if(a==='newev')return askText('イベント名').then(n=>{if(!n)return;const id=crypto.randomUUID().slice(0,8);EV[id]={name:n,created:Date.now(),items:[]};cur=id;view='edit';save(id)});
