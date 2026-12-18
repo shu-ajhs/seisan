@@ -129,7 +129,7 @@ function start(){if(unsub)unsub();const seq=++loadSeq;view='list';initialLoading
   for(const k in m)if(!m[k].created)m[k].created=m[k].updated||0;if(st)S={...DEF,...st};EV=m;if(view==='edit'&&!EV[cur])view='list';initialLoading=false;if(!busy())render()
  },e=>{if(seq!==loadSeq||!initialLoading)return;console.error('イベント一覧の取得に失敗しました',e);initialLoading=false;loadErrorView()})}
 function logout(){++loadSeq;initialLoading=false;if(unsub)unsub();unsub=null;KEY=null;EV={};S={...DEF};cur=null;loginView()}
-const sorted=()=>Object.entries(EV).sort((a,b)=>(b[1].updated||b[1].created||0)-(a[1].updated||a[1].created||0));
+const sorted=()=>Object.entries(EV).sort((a,b)=>Number(!!a[1].done)-Number(!!b[1].done)||(b[1].updated||b[1].created||0)-(a[1].updated||a[1].created||0));
 let lastV='';const busy=()=>{const a=document.activeElement;return a&&app.contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName)};
 function render(){if(!KEY)return;const o=document.querySelector('.sc'),y=o&&lastV===view?o.scrollTop:0;
  app.innerHTML=view==='list'?listView():view==='set'?setView():editView();lastV=view;const n=document.querySelector('.sc');if(n)n.scrollTop=y}
