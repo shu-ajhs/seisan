@@ -12,7 +12,7 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 html,body{height:100%}
 main{max-width:640px;margin:0 auto;padding:0 14px;height:100%;display:flex;flex-direction:column}
-.hd{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.hd.nb{border-bottom:0}
+.hd{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);height:49px}.hd.nb{border-bottom:0}.hd .pl{flex:none}.hd .hn{flex:1;min-width:0;height:36px}
 .sc{flex:1;min-height:0;overflow-y:auto;padding:12px 0}
 .fx{flex:none;padding:2px 0 12px;border-bottom:1px solid var(--line)}
 .hn{text-align:center;font-weight:600;font-size:16px;width:100%}
@@ -154,7 +154,7 @@ function setView(){const t=S.ra+S.rb;
 const settleCard=e=>{const c=calc(e);return`<div class="row" style="margin:0"><span class="big" style="font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${settleText(c.bal)}</span><span class="sp mut" style="white-space:nowrap">${e.items.length}品目　${yen(c.total)}</span></div>`};
 const refreshSettle=()=>{const x=$('#settle');if(x&&EV[cur])x.innerHTML=settleCard(EV[cur])};
 function editView(){const e=EV[cur],nm=k=>esc(S[k]);
- return`<div class="hd nb" style="display:grid;grid-template-columns:40px 1fr 40px;gap:4px">${BACK}<input class="hn" data-f="name" value="${esc(e.name)}" placeholder="イベント名" maxlength="40"><button class="pl" data-act="addi" aria-label="品目を追加" title="品目を追加">+</button></div>
+ return`<div class="hd nb">${BACK}<input class="hn" data-f="name" value="${esc(e.name)}" placeholder="イベント名" maxlength="40"><button class="pl" data-act="addi" aria-label="品目を追加" title="品目を追加">+</button></div>
  <div class="fx"><div class="card" id="settle" style="margin:0;border:0">${settleCard(e)}</div></div>
  <div class="sc">
  ${e.items.map((it,i)=>[it,i]).reverse().map(([it,i])=>`<div class="card sw" data-k="item" data-i="${i}"><div class="row" style="margin:0"><input data-f="iname" value="${esc(it.name)}" maxlength="40" style="flex:1;min-width:0"><div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px"><input data-f="amount" type="text" inputmode="numeric" autocomplete="off" value="${it.amount||''}" style="flex:1;min-width:0;width:100%"><span>円</span></div></div>
