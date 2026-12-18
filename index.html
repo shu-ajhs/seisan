@@ -84,7 +84,7 @@ applyTheme(getTheme());
 const idHash=async id=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode('warikan-id-v1:'+id)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const te=new TextEncoder(),td=new TextDecoder();
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const DEF={a:'shu',b:'mari',ra:1,rb:2};let S={...DEF};let db=null,KEY=null,P='',RID='',EV={},cur=null,view='list',unsub=null,armed=null;
+const DEF={a:'shu',b:'mari',ra:1,rb:2};let S={...DEF};let db=null,KEY=null,P='',RID='',EV={},ORDER=[],cur=null,view='list',unsub=null,armed=null;
 async function derive(id,pw){const m=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveBits']);
  const b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:te.encode('warikan:'+id),iterations:250000,hash:'SHA-256'},m,512));
  return{key:await crypto.subtle.importKey('raw',b.slice(0,32),'AES-GCM',false,['encrypt','decrypt']),room:[...b.slice(32)].map(x=>x.toString(16).padStart(2,'0')).join('')}}
@@ -126,14 +126,14 @@ function start(){if(unsub)unsub();const seq=++loadSeq;view='list';initialLoading
  unsub=db.collection(P).onSnapshot(async snap=>{if(seq!==loadSeq)return;const m={};let st=null;
   for(const d of snap.docs){if(d.id==='_check')continue;try{if(d.id==='_settings')st=await unseal(d.data());else m[d.id]=await unseal(d.data())}catch{}}
   if(seq!==loadSeq)return;
-  for(const k in m)if(!m[k].created)m[k].created=m[k].updated||0;if(st)S={...DEF,...st};EV=m;if(view==='edit'&&!EV[cur])view='list';initialLoading=false;if(!busy())render()
+  for(const k in m)if(!m[k].created)m[k].created=m[k].updated||0;if(st)S={...DEF,...st};EV=m;updateOrder();if(view==='edit'&&!EV[cur])view='list';initialLoading=false;if(!busy())render()
  },e=>{if(seq!==loadSeq||!initialLoading)return;console.error('イベント一覧の取得に失敗しました',e);initialLoading=false;loadErrorView()})}
-function logout(){++loadSeq;initialLoading=false;if(unsub)unsub();unsub=null;KEY=null;EV={};S={...DEF};cur=null;loginView()}
-const sorted=()=>Object.entries(EV).sort((a,b)=>Number(!!a[1].done)-Number(!!b[1].done)||(b[1].updated||b[1].created||0)-(a[1].updated||a[1].created||0));
+function logout(){++loadSeq;initialLoading=false;if(unsub)unsub();unsub=null;KEY=null;EV={};ORDER=[];S={...DEF};cur=null;loginView()}
+function updateOrder(){ORDER=Object.entries(EV).sort((a,b)=>Number(!!a[1].done)-Number(!!b[1].done)||(b[1].updated||b[1].created||0)-(a[1].updated||a[1].created||0)).map(([id])=>id)}
 let lastV='';const busy=()=>{const a=document.activeElement;return a&&app.contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName)};
 function render(){if(!KEY)return;const o=document.querySelector('.sc'),y=o&&lastV===view?o.scrollTop:0;
  app.innerHTML=view==='list'?listView():view==='set'?setView():editView();lastV=view;const n=document.querySelector('.sc');if(n)n.scrollTop=y}
-function listView(){const l=sorted();
+function listView(){const l=ORDER.filter(id=>EV[id]).map(id=>[id,EV[id]]);
  return`<div class="hd"><b class="big">精算ツール</b><span><button class="ic" data-act="set" aria-label="設定" title="設定"><svg viewBox="0 0 24 24"><path d="M10 1h4l.5 2.5 2 .8 2.1-1.4 2.5 2.5-1.4 2.1.8 2L23 10v4l-2.5.5-.8 2 1.4 2.1-2.5 2.5-2.1-1.4-2 .8L14 23h-4l-.5-2.5-2-.8-2.1 1.4-2.5-2.5 1.4-2.1-.8-2L1 14v-4l2.5-.5.8-2-1.4-2.1 2.5-2.5 2.1 1.4 2-.8z"/><circle cx="12" cy="12" r="3"/></svg></button> <button class="pl" data-act="newev" aria-label="イベントを追加" title="イベントを追加">+</button></span></div>
  <div class="sc">
  ${l.map(([id,e])=>{const c=calc(e);return`<div class="card sw ev${e.done?' done':''}" data-k="ev" data-act="edit" data-id="${esc(id)}"><input type="checkbox" class="ck" data-act="chk" data-id="${esc(id)}" ${e.done?'checked':''} aria-label="完了"><div style="flex:1;min-width:0"><div class="row" style="margin:0"><span class="big">${esc(e.name||'（名称なし）')}</span><span class="sp mut">${e.items.length}品目</span></div>
@@ -159,7 +159,7 @@ function editView(){const e=EV[cur],nm=k=>esc(S[k]);
  <div class="sc">
  ${e.items.map((it,i)=>[it,i]).reverse().map(([it,i])=>`<div class="card sw" data-k="item" data-i="${i}"><div class="row" style="margin:0"><input data-f="iname" value="${esc(it.name)}" maxlength="40" style="flex:1;min-width:0"><div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px"><input data-f="amount" type="text" inputmode="numeric" autocomplete="off" value="${it.amount||''}" style="flex:1;min-width:0;width:100%"><span>円</span></div></div>
  <div class="row" style="flex-wrap:wrap;margin:6px 0 0;gap:4px 8px"><span class="grp"><span class="sg">${['a','b'].map(k=>`<button class="${it.payer===k?'on':''}" data-act="pick" data-k="payer" data-v="${k}">${nm(k)}</button>`).join('')}</span>が</span><span class="grp"><span class="sg">${[['full','相手の分'],['shared','共用分']].map(([k,l])=>`<button class="${it.type===k?'on':''}" data-act="pick" data-k="type" data-v="${k}">${l}</button>`).join('')}</span>を支払った</span></div></div>`).join('')}</div>`}
-async function save(id,nr){const e=EV[id];if(!e)return;e.updated=Date.now();if(!nr)render();const d=await seal(e);if(!EV[id])return;try{await db.doc(P+'/'+id).set(d)}catch{toast('保存に失敗しました')}}
+async function save(id,nr,keepUpdated=false){const e=EV[id];if(!e)return;if(!keepUpdated)e.updated=Date.now();updateOrder();if(!nr)render();const d=await seal(e);if(!EV[id])return;try{await db.doc(P+'/'+id).set(d)}catch{toast('保存に失敗しました')}}
 async function saveSet(){render();try{await db.doc(P+'/_settings').set(await seal(S))}catch{toast('保存に失敗しました')}}
 function ask(msg,ok='削除'){return new Promise(r=>{const m=document.createElement('div');m.className='mod';m.innerHTML=`<div class="box"><p>${esc(msg)}</p><div class="row"><button data-v="0" style="flex:1">キャンセル</button><button class="rd" data-v="1" style="flex:1">${esc(ok)}</button></div></div>`;m.onclick=e=>{const b=e.target.closest('button');if(b||e.target===m){m.remove();r(!!b&&b.dataset.v==='1')}};document.body.appendChild(m)})}
 function askText(title){return new Promise(r=>{const m=document.createElement('div');m.className='mod';m.innerHTML=`<div class="box"><p>${esc(title)}</p><div class="row" style="margin-top:0"><input id="mtx" maxlength="40"></div><div class="row"><button data-v="0" style="flex:1">キャンセル</button><button class="p" data-v="1" style="flex:1">OK</button></div></div>`;
@@ -195,7 +195,7 @@ app.addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=
  sw.dx=dx;sw.c.style.transform=`translateX(${dx}px)`;sw.c.style.opacity=1-Math.min(.6,Math.abs(dx)/300)});
 async function swEnd(){if(!sw)return;const{c,on,dx}=sw;sw=null;if(!on)return;swiped=true;setTimeout(()=>swiped=false,80);
  c.style.transition='transform .2s,opacity .2s';c.style.transform='';c.style.opacity='';if(Math.abs(dx)<100)return;
- if(c.dataset.k==='ev'){const id=c.dataset.id;if(await ask(`「${EV[id]?.name}」を削除しますか？`)){delete EV[id];render();try{await db.doc(P+'/'+id).delete()}catch{toast('削除に失敗しました')}}}
+ if(c.dataset.k==='ev'){const id=c.dataset.id;if(await ask(`「${EV[id]?.name}」を削除しますか？`)){delete EV[id];updateOrder();render();try{await db.doc(P+'/'+id).delete()}catch{toast('削除に失敗しました')}}}
  else{const e=EV[cur],i=+c.dataset.i,it=e?.items[i];if(it&&await ask(`「${it.name||'（名称なし）'}」を削除しますか？`)){e.items.splice(i,1);save(cur)}}}
 app.addEventListener('pointerup',swEnd);app.addEventListener('pointercancel',swEnd);
 app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,d=b.dataset,e=EV[cur];
@@ -204,9 +204,9 @@ app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closes
  if(a==='logout')return logout();
  if(a==='newev')return askText('イベント名').then(n=>{if(!n)return;const id=crypto.randomUUID().slice(0,8);EV[id]={name:n,created:Date.now(),items:[]};cur=id;view='edit';save(id)});
  if(a==='set'){view='set';return render()}
- if(a==='chk'){const v=EV[d.id];if(v){v.done=b.checked;save(d.id)}return}
+ if(a==='chk'){const v=EV[d.id];if(v){v.done=b.checked;save(d.id,false,true)}return}
  if(a==='edit'){cur=d.id;view='edit';const v=EV[cur],k=v.items.filter(it=>(it.name||'').trim());if(k.length!==v.items.length){v.items=k;return save(cur)}return render()}
- if(a==='back'){if(view==='edit'&&e&&!(e.name||'').trim()){const id=cur;delete EV[id];Promise.resolve(db.doc(P+'/'+id).delete()).catch(()=>{})}view='list';return render()}
+ if(a==='back'){if(view==='edit'&&e&&!(e.name||'').trim()){const id=cur;delete EV[id];updateOrder();Promise.resolve(db.doc(P+'/'+id).delete()).catch(()=>{})}view='list';return render()}
  if(a==='eye'){const i=$('#npw');i.type=i.type==='password'?'text':'password';return}
  if(a==='pw'){const n=$('#npw').value;if(n.length<8)return toast('パスは8文字以上にしてください');return ask('パスワードを変更します。','変更').then(ok=>ok&&changePw(n))}
  if(a==='rid')return ask(`IDを「${$('#nid').value.trim()}」に変更します。`,'変更').then(ok=>ok&&renameId($('#nid').value));
