@@ -59,8 +59,8 @@ input,select,textarea{font-size:16px}
 .sheet input{width:100%;font-size:16px}
 .sheet .sg{flex-direction:row;gap:8px;width:100%}
 .sheet .sg button{flex:1;padding:8px 10px}
-.sheet .sg [data-choice="payer"][data-value="a"].on{background:var(--payer-a,#2f6df6);border-color:var(--payer-a,#2f6df6);color:var(--payer-a-text,#fff)}
-.sheet .sg [data-choice="payer"][data-value="b"].on{background:var(--payer-b,#16a085);border-color:var(--payer-b,#16a085);color:var(--payer-b-text,#fff)}
+.sheet .sg [data-choice="payer"][data-value="a"].on{background:var(--payer-a,#2f6df6);border-color:var(--payer-a,#2f6df6);color:#fff;font-weight:700}
+.sheet .sg [data-choice="payer"][data-value="b"].on{background:var(--payer-b,#16a085);border-color:var(--payer-b,#16a085);color:#fff;font-weight:700}
 .sheet-handle{height:26px;margin:-8px -8px 6px;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center}
 .sheet-handle:after{content:"";width:42px;height:5px;border-radius:8px;background:var(--mut);opacity:.6}
 .user-colors>input:not([type="color"]){flex:1;min-width:0;width:0}
@@ -81,13 +81,16 @@ input,select,textarea{font-size:16px}
 .item-read .payer-pill[data-payer="a"]{background:var(--payer-a,#008f5d);color:#fff}
 .item-read .payer-pill[data-payer="b"]{background:var(--payer-b,#017daa);color:#fff}
 .item-read .pay-type{font-weight:700;color:#30343b}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .item-read .pay-type{color:#c5c9d2}}
-:root[data-theme="dark"] .item-read .pay-type{color:#c5c9d2}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .item-read .pay-type:not(.shared){color:#fff}}
+:root[data-theme="dark"] .item-read .pay-type:not(.shared){color:#fff}
 .item-read .pay-type.shared{color:var(--mut)}
 .confirm-sheet{padding-top:18px}
 .confirm-sheet p{margin:6px 0 18px;line-height:1.6}
 .confirm-sheet .actions{margin-top:0}
 .confirm-sheet .rd{background:var(--ng);border-color:var(--ng);color:#fff}
+.sheet .sg [data-choice="type"].on{background:var(--bg);color:#30343b;border:3px solid #30343b;font-weight:700}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .sheet .sg [data-choice="type"].on{color:#c5c9d2;border-color:#c5c9d2}}
+:root[data-theme="dark"] .sheet .sg [data-choice="type"].on{color:#c5c9d2;border-color:#c5c9d2}
 </style>
 </head>
 <body>
