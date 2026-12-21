@@ -59,7 +59,10 @@ input,select,textarea{font-size:16px}
 .sheet input{width:100%;font-size:16px}
 .sheet .sg{flex-direction:row;gap:8px;width:100%}
 .sheet .sg button{flex:1;padding:8px 10px}
-.sheet .actions{display:flex;gap:8px;margin-top:24px}
+.sheet .sg .on{background:var(--choice-ac,#2f6df6);border-color:var(--choice-ac,#2f6df6);color:#fff}
+.sheet-handle{width:42px;height:5px;border-radius:8px;background:var(--mut);opacity:.6;margin:0 auto 14px;touch-action:none;cursor:grab}
+.sheet.expanded{height:90dvh}
+.sheet .actions{display:flex;gap:8px;margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
 .sheet .actions button{flex:1}
 .item-read{cursor:pointer}
 .item-read .row{justify-content:space-between;gap:12px}
@@ -96,10 +99,11 @@ const THEME_KEY='warikan-theme';
 function getTheme(){try{const v=localStorage.getItem(THEME_KEY);return v==='light'||v==='dark'?v:'system'}catch{return 'system'}}
 function applyTheme(v){if(v==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',v)}
 applyTheme(getTheme());
+function applyChoiceColor(){document.documentElement.style.setProperty('--choice-ac',/^#[0-9a-fA-F]{6}$/.test(S.choiceColor)?S.choiceColor:'#2f6df6')}
 const idHash=async id=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode('warikan-id-v1:'+id)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const te=new TextEncoder(),td=new TextDecoder();
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const DEF={a:'shu',b:'mari',ra:1,rb:2};let S={...DEF};let db=null,KEY=null,P='',RID='',EV={},ORDER=[],cur=null,view='list',unsub=null,armed=null;
+const DEF={a:'shu',b:'mari',ra:1,rb:2,choiceColor:'#2f6df6'};let S={...DEF};let db=null,KEY=null,P='',RID='',EV={},ORDER=[],cur=null,view='list',unsub=null,armed=null;
 async function derive(id,pw){const m=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveBits']);
  const b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:te.encode('warikan:'+id),iterations:250000,hash:'SHA-256'},m,512));
  return{key:await crypto.subtle.importKey('raw',b.slice(0,32),'AES-GCM',false,['encrypt','decrypt']),room:[...b.slice(32)].map(x=>x.toString(16).padStart(2,'0')).join('')}}
@@ -141,9 +145,9 @@ function start(){if(unsub)unsub();const seq=++loadSeq;view='list';initialLoading
  unsub=db.collection(P).onSnapshot(async snap=>{if(seq!==loadSeq)return;const m={};let st=null;
   for(const d of snap.docs){if(d.id==='_check')continue;try{if(d.id==='_settings')st=await unseal(d.data());else m[d.id]=await unseal(d.data())}catch{}}
   if(seq!==loadSeq)return;
-  for(const k in m)if(!m[k].created)m[k].created=m[k].updated||0;if(st)S={...DEF,...st};EV=m;updateOrder();if(view==='edit'&&!EV[cur])view='list';initialLoading=false;if(!busy())render()
+  for(const k in m)if(!m[k].created)m[k].created=m[k].updated||0;if(st)S={...DEF,...st};applyChoiceColor();EV=m;updateOrder();if(view==='edit'&&!EV[cur])view='list';initialLoading=false;if(!busy())render()
  },e=>{if(seq!==loadSeq||!initialLoading)return;console.error('イベント一覧の取得に失敗しました',e);initialLoading=false;loadErrorView()})}
-function logout(){++loadSeq;initialLoading=false;if(unsub)unsub();unsub=null;KEY=null;EV={};ORDER=[];S={...DEF};cur=null;loginView()}
+function logout(){++loadSeq;initialLoading=false;if(unsub)unsub();unsub=null;KEY=null;EV={};ORDER=[];S={...DEF};applyChoiceColor();cur=null;loginView()}
 function updateOrder(){ORDER=Object.entries(EV).sort((a,b)=>Number(!!a[1].done)-Number(!!b[1].done)||(b[1].updated||b[1].created||0)-(a[1].updated||a[1].created||0)).map(([id])=>id)}
 let lastV='';const busy=()=>{const a=document.activeElement;return a&&app.contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName)};
 function render(){if(!KEY)return;const o=document.querySelector('.sc'),y=o&&lastV===view?o.scrollTop:0;
@@ -164,6 +168,7 @@ function setView(){const t=S.ra+S.rb;
  <div class="mut" style="margin-top:12px">支払い比率（${esc(S.a)} : ${esc(S.b)}）</div>
  <div class="row"><input data-s="ra" type="number" inputmode="decimal" min="0.1" step="any" value="${S.ra}"><b>:</b><input data-s="rb" type="number" inputmode="decimal" min="0.1" step="any" value="${S.rb}"></div>
  <div class="mut" style="margin-top:8px">「共用分」を立て替えたとき、相手からもらう額：<div style="padding-left:16px">${esc(S.a)}が払った → 全額の${pct(S.rb/t)}<br>${esc(S.b)}が払った → 全額の${pct(S.ra/t)}</div></div></div>
+ <div class="card"><div class="mut">品目選択ボタンの色</div><div class="row"><input id="choiceColor" type="color" value="${esc(S.choiceColor||'#2f6df6')}" aria-label="品目選択ボタンの色" style="width:70px;height:42px;padding:3px"><span class="mut">選択時の色</span></div></div>
  <div class="card"><div class="mut">表示モード</div><div class="seg">${[['light','ライト'],['dark','ダーク'],['system','システム']].map(([v,l])=>`<button type="button" data-act="theme" data-v="${v}" class="${getTheme()===v?'on':''}" aria-pressed="${getTheme()===v}">${l}</button>`).join('')}</div></div>
  <button class="d" data-act="logout" style="width:100%">ログアウト</button></div>`}
 const settleCard=e=>{const c=calc(e);return`<div class="row" style="margin:0"><span class="big" style="font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${settleText(c.bal)}</span><span class="sp mut" style="white-space:nowrap">${e.items.length}品目　${yen(c.total)}</span></div>`};
@@ -180,7 +185,7 @@ function itemSheet(index){
  const fresh=index===null,it=fresh?{name:'',amount:0,payer:'a',type:'shared'}:e.items[index];if(!it)return;
  const draft={...it},m=document.createElement('div');m.className='mod sheet-layer';
  m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${fresh?'品目追加':'品目編集'}">
- <div class="big">${fresh?'品目追加':'品目編集'}</div>
+ <div class="sheet-handle" role="button" tabindex="0" aria-label="ボトムシートをドラッグ"></div>
  <div class="lb">品目</div><input data-field="name" maxlength="40" value="${esc(draft.name)}">
  <div class="lb">金額</div><input data-field="amount" type="text" inputmode="numeric" autocomplete="off" value="${draft.amount||''}">
  <div class="lb">誰が</div><div class="sg">${['a','b'].map(k=>`<button type="button" data-choice="payer" data-value="${k}" class="${draft.payer===k?'on':''}">${esc(S[k])}</button>`).join('')}</div>
@@ -199,6 +204,12 @@ function itemSheet(index){
    close();save(cur);
   }
  });
+ const handle=m.querySelector('.sheet-handle'),sheet=m.querySelector('.sheet');
+ let drag=null;
+ handle.addEventListener('pointerdown',ev=>{drag={y:ev.clientY,dy:0};handle.setPointerCapture(ev.pointerId)});
+ handle.addEventListener('pointermove',ev=>{if(!drag)return;drag.dy=ev.clientY-drag.y;sheet.style.transform=`translateY(${Math.max(0,drag.dy)}px)`});
+ const finish=()=>{if(!drag)return;const dy=drag.dy;drag=null;sheet.style.transform='';if(dy>110)close();else if(dy< -45)sheet.classList.add('expanded');else if(dy>45)sheet.classList.remove('expanded')};
+ handle.addEventListener('pointerup',finish);handle.addEventListener('pointercancel',finish);
  document.body.appendChild(m);
 }
 
@@ -238,8 +249,8 @@ app.addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=
  sw.dx=dx;sw.c.style.transform=`translateX(${dx}px)`;sw.c.style.opacity=1-Math.min(.6,Math.abs(dx)/300)});
 async function swEnd(){if(!sw)return;const{c,on,dx}=sw;sw=null;if(!on)return;swiped=true;setTimeout(()=>swiped=false,80);
  c.style.transition='transform .2s,opacity .2s';c.style.transform='';c.style.opacity='';if(Math.abs(dx)<100)return;
- if(c.dataset.k==='ev'){const id=c.dataset.id;if(await ask(`「${EV[id]?.name}」を削除しますか？`)){delete EV[id];updateOrder();render();try{await db.doc(P+'/'+id).delete()}catch{toast('削除に失敗しました')}}}
- else{const e=EV[cur],i=+c.dataset.i,it=e?.items[i];if(it&&await ask(`「${it.name||'（名称なし）'}」を削除しますか？`)){e.items.splice(i,1);save(cur)}}}
+ if(c.dataset.k==='ev'){const id=c.dataset.id;if(await ask(`『${EV[id]?.name}』を削除しますか？`)){delete EV[id];updateOrder();render();try{await db.doc(P+'/'+id).delete()}catch{toast('削除に失敗しました')}}}
+ else{const e=EV[cur],i=+c.dataset.i,it=e?.items[i];if(it&&await ask(`『${it.name||'（名称なし）'}』を削除しますか？`)){e.items.splice(i,1);save(cur)}}}
 app.addEventListener('pointerup',swEnd);app.addEventListener('pointercancel',swEnd);
 app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,d=b.dataset,e=EV[cur];
  if(a==='retry')return start();
@@ -247,7 +258,7 @@ app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closes
  if(a==='logout')return logout();
  if(a==='newev')return askText('イベント名').then(n=>{if(!n)return;const id=crypto.randomUUID().slice(0,8);EV[id]={name:n,created:Date.now(),items:[]};cur=id;view='edit';save(id)});
  if(a==='set'){view='set';return render()}
- if(a==='chk'){const v=EV[d.id];if(!v)return;const next=b.checked;b.checked=!!v.done;return ask(next?'清算済みにしますか？':'清算済みを解除しますか？','OK').then(ok=>{if(ok&&EV[d.id]){EV[d.id].done=next;save(d.id,false,true)}})}
+ if(a==='chk'){const v=EV[d.id];if(!v)return;const next=b.checked;b.checked=!!v.done;return ask(`『${v.name||'（名称なし）'}』の${next?'清算済みにしますか？':'清算済みを解除しますか？'}`,'OK').then(ok=>{if(ok&&EV[d.id]){EV[d.id].done=next;save(d.id,false,true)}})}
  if(a==='edit'){cur=d.id;view='edit';const v=EV[cur],k=v.items.filter(it=>(it.name||'').trim());if(k.length!==v.items.length){v.items=k;return save(cur)}return render()}
  if(a==='back'){if(view==='edit'&&e&&!(e.name||'').trim()){const id=cur;delete EV[id];updateOrder();Promise.resolve(db.doc(P+'/'+id).delete()).catch(()=>{})}view='list';return render()}
  if(a==='eye'){const i=$('#npw');i.type=i.type==='password'?'text':'password';return}
@@ -260,6 +271,7 @@ app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closes
 app.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('.item-read')){ev.preventDefault();itemSheet(+ev.target.dataset.i)}});
 app.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.f==='amount')t.value=t.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'')});
 app.addEventListener('change',ev=>{const t=ev.target,k=t.dataset.s,f=t.dataset.f;
+ if(t.id==='choiceColor'){S.choiceColor=t.value;applyChoiceColor();return saveSet()}
  if(k){const n={...S};if(k==='ra'||k==='rb'){const v=+t.value;if(!(v>0))return toast('比率は0より大きい数にしてください')||render();n[k]=v}
   else{const v=t.value.trim().slice(0,12),o=k==='a'?S.b:S.a;if(!v||v===o)return toast('名前が空か重複しています')||render();n[k]=v}
   S=n;return saveSet()}
