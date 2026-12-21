@@ -76,10 +76,6 @@ input,select,textarea{font-size:16px}
 .item-read .row{justify-content:space-between;gap:12px}
 .item-read .name{font-weight:600;min-width:0;overflow-wrap:anywhere}
 .item-read .amount{white-space:nowrap;font-weight:600}
-
-.item-read .payer-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:600;line-height:1.5;vertical-align:baseline}
-.item-read .payer-pill[data-payer="a"]{background:var(--payer-a,#008f5d);color:var(--payer-a-text,#fff)}
-.item-read .payer-pill[data-payer="b"]{background:var(--payer-b,#017daa);color:var(--payer-b-text,#fff)}
 </style>
 </head>
 <body>
@@ -192,7 +188,7 @@ function editView(){const e=EV[cur];
  <div class="sc">
  ${e.items.map((it,i)=>[it,i]).reverse().map(([it,i])=>`<div class="card sw item-read" data-k="item" data-i="${i}" data-act="itemedit" role="button" tabindex="0" aria-label="${esc(it.name||'品目')}を編集">
  <div class="row" style="margin:0"><span class="name">${esc(it.name||'（品目なし）')}</span><span class="amount">${yen(+it.amount||0)}</span></div>
- <div class="mut" style="margin-top:4px"><span class="payer-pill" data-payer="${it.payer==='b'?'b':'a'}">${esc(S[it.payer]||S.a)}</span>が${it.type==='full'?'相手の分':'共用分'}を支払った</div></div>`).join('')}</div>`}
+ <div class="mut" style="margin-top:4px">${esc(S[it.payer]||S.a)}が${it.type==='full'?'相手の分':'共用分'}を支払った</div></div>`).join('')}</div>`}
 function showPalette(key){if(!['colorA','colorB'].includes(key))return;
  const m=document.createElement('div');m.className='mod';
  m.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="色を選択"><div class="palette-grid">${PALETTE.map(c=>`<button type="button" data-palette="${c}" aria-label="${c}" aria-pressed="${S[key]===c}" style="background:${c};${S[key]===c?'outline:3px solid var(--fg);outline-offset:2px':''}"></button>`).join('')}</div><button type="button" data-dismiss="1" style="width:100%;margin-top:16px">キャンセル</button></div>`;
