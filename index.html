@@ -166,15 +166,32 @@ function skeletonView(){app.innerHTML=`<div class="hd"><b class="big">精算ツ�
 function loadErrorView(){app.innerHTML=`<div class="hd"><b class="big">精算ツール</b></div><div class="sc"><div class="card" style="text-align:center;margin-top:20px">
  <div class="big">読み込みに失敗しました</div><div class="mut" style="margin:8px 0 16px">通信環境を確認して、もう一度お試しください。</div>
  <button class="p" data-act="retry" style="width:100%">再試行</button><button data-act="logout" style="width:100%;margin-top:8px">ログアウト</button></div></div>`}
-function start(){if(unsub)unsub();const seq=++loadSeq;view='list';initialLoading=true;skeletonView();
+function start(){if(unsub)unsub();const seq=++loadSeq;view='list';cur=null;setNav('list',null,true);initialLoading=true;skeletonView();
  unsub=db.collection(P).onSnapshot(async snap=>{if(seq!==loadSeq)return;const m={};let st=null;
   for(const d of snap.docs){if(d.id==='_check')continue;try{if(d.id==='_settings')st=await unseal(d.data());else m[d.id]=await unseal(d.data())}catch{}}
   if(seq!==loadSeq)return;
-  for(const k in m)if(!m[k].created)m[k].created=m[k].updated||0;if(st)S={...DEF,...st};applyChoiceColor();EV=m;updateOrder();if(view==='edit'&&!EV[cur])view='list';initialLoading=false;if(!busy())render()
+  for(const k in m)if(!m[k].created)m[k].created=m[k].updated||0;if(st)S={...DEF,...st};applyChoiceColor();EV=m;updateOrder();if(view==='edit'&&!EV[cur]){view='list';cur=null;setNav('list',null,true)}initialLoading=false;if(!busy())render()
  },e=>{if(seq!==loadSeq||!initialLoading)return;console.error('イベント一覧の取得に失敗しました',e);initialLoading=false;loadErrorView()})}
-function logout(){++loadSeq;initialLoading=false;if(unsub)unsub();unsub=null;KEY=null;EV={};ORDER=[];S={...DEF};applyChoiceColor();cur=null;loginView()}
+function logout(){history.replaceState(null,'',location.href);++loadSeq;initialLoading=false;if(unsub)unsub();unsub=null;KEY=null;EV={};ORDER=[];S={...DEF};applyChoiceColor();cur=null;loginView()}
 function updateOrder(){ORDER=Object.entries(EV).sort((a,b)=>Number(!!a[1].done)-Number(!!b[1].done)||(b[1].updated||b[1].created||0)-(a[1].updated||a[1].created||0)).map(([id])=>id)}
-let lastV='';const busy=()=>{const a=document.activeElement;return a&&app.contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName)};
+// アプリ内画面をブラウザ履歴に登録する。ボトムシートは履歴対象外。
+  const NAV_KEY='warikanNav';
+  function setNav(next,id=null,replace=false){
+   const state={[NAV_KEY]:true,view:next,id:next==='edit'?id:null};
+   if(replace)history.replaceState(state,'',location.href);
+   else history.pushState(state,'',location.href);
+  }
+  function navigate(next,id=null){view=next;cur=next==='edit'?id:null;setNav(next,id);render()}
+  window.addEventListener('popstate',ev=>{
+   if(!KEY)return;
+   const st=ev.state;
+   if(st?.[NAV_KEY]&&['list','set','edit'].includes(st.view)){
+    view=st.view==='edit'&&!EV[st.id]?'list':st.view;
+    cur=view==='edit'?st.id:null;
+    render();
+   }
+  });
+  let lastV='';const busy=()=>{const a=document.activeElement;return a&&app.contains(a)&&/^(INPUT|SELECT)$/.test(a.tagName)};
 function render(){if(!KEY)return;const o=document.querySelector('.sc'),y=o&&lastV===view?o.scrollTop:0;
  app.innerHTML=view==='list'?listView():view==='set'?setView():editView();lastV=view;const n=document.querySelector('.sc');if(n)n.scrollTop=y}
 function listView(){const l=ORDER.filter(id=>EV[id]).map(id=>[id,EV[id]]);
@@ -268,7 +285,7 @@ async function migrate(nid,npw){const d=await derive(nid,npw),nP='rooms/'+d.room
  const docs=[['_check',{ok:'warikan'}],['_settings',S],...Object.entries(EV)];
  KEY=d.key;try{for(const[id,x]of docs)await db.doc(nP+'/'+id).set(await seal(x));const moved=await rpc('move_user',{p_old_hash:await idHash(RID),p_old_room:oP.split('/')[1],p_new_hash:await idHash(nid),p_new_room:d.room});if(!moved)throw new Error('ID登録情報の変更に失敗')}catch{KEY=oldK;return toast('変更に失敗しました')}
  if(unsub)unsub();for(const[id]of docs)try{await db.doc(oP+'/'+id).delete()}catch{}
- P=nP;RID=nid;start();view='set';render();toast('変更しました')}
+ P=nP;RID=nid;start();navigate('set');toast('変更しました')}
 const renameId=async nid=>{nid=nid.trim();if(nid.length<3)return toast('IDは3文字以上にしてください');if(nid===RID)return;const pw=await askPassword();if(pw===null)return;const d=await derive(RID,pw);if(d.room!==P.split('/')[1])return toast('現在のパスワードが違います');return migrate(nid,pw)};
 const changePw=np=>migrate(RID,np);
 function showSum(id){const e=EV[id];if(!e)return;
@@ -299,11 +316,11 @@ app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closes
  if(a==='palette')return showPalette(d.color);
  if(a==='theme'){const v=d.v;if(!['light','dark','system'].includes(v))return;try{localStorage.setItem(THEME_KEY,v)}catch{toast('表示モードを保存できません')}applyTheme(v);return render()}
  if(a==='logout')return logout();
- if(a==='newev')return askText('イベント名').then(n=>{if(!n)return;const id=crypto.randomUUID().slice(0,8);EV[id]={name:n,created:Date.now(),items:[]};cur=id;view='edit';save(id)});
- if(a==='set'){view='set';return render()}
+ if(a==='newev')return askText('イベント名').then(n=>{if(!n)return;const id=crypto.randomUUID().slice(0,8);EV[id]={name:n,created:Date.now(),items:[]};navigate('edit',id);save(id)});
+ if(a==='set')return navigate('set')
  if(a==='chk'){const v=EV[d.id];if(!v)return;const next=b.checked;b.checked=!!v.done;return confirmSheet(`『${v.name||'（名称なし）'}』${next?'を清算済みにしますか？':'の清算済みを解除しますか？'}`,'OK',true).then(ok=>{if(ok&&EV[d.id]){EV[d.id].done=next;save(d.id,false,true)}})}
- if(a==='edit'){cur=d.id;view='edit';const v=EV[cur],k=v.items.filter(it=>(it.name||'').trim());if(k.length!==v.items.length){v.items=k;return save(cur)}return render()}
- if(a==='back'){if(view==='edit'&&e&&!(e.name||'').trim()){const id=cur;delete EV[id];updateOrder();Promise.resolve(db.doc(P+'/'+id).delete()).catch(()=>{})}view='list';return render()}
+ if(a==='edit'){navigate('edit',d.id);const v=EV[cur],k=v.items.filter(it=>(it.name||'').trim());if(k.length!==v.items.length){v.items=k;return save(cur)}return render()}
+ if(a==='back'){if(view==='edit'&&e&&!(e.name||'').trim()){const id=cur;delete EV[id];updateOrder();Promise.resolve(db.doc(P+'/'+id).delete()).catch(()=>{})}return history.back()}
  if(a==='eye'){const i=$('#npw');i.type=i.type==='password'?'text':'password';return}
  if(a==='pw'){const n=$('#npw').value;if(n.length<8)return toast('パスは8文字以上にしてください');return ask('パスワードを変更します。','変更').then(ok=>ok&&changePw(n))}
  if(a==='rid')return ask(`IDを「${$('#nid').value.trim()}」に変更します。`,'変更').then(ok=>ok&&renameId($('#nid').value));
