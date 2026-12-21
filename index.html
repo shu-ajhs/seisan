@@ -80,7 +80,9 @@ input,select,textarea{font-size:16px}
 .item-read .payer-pill{display:inline-block;padding:1.2px 5.4px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5;vertical-align:baseline}
 .item-read .payer-pill[data-payer="a"]{background:var(--payer-a,#008f5d);color:#fff}
 .item-read .payer-pill[data-payer="b"]{background:var(--payer-b,#017daa);color:#fff}
-.item-read .pay-type{font-weight:700;color:var(--fg)}
+.item-read .pay-type{font-weight:700;color:#454b56}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .item-read .pay-type{color:#b5bac5}}
+:root[data-theme="dark"] .item-read .pay-type{color:#b5bac5}
 .item-read .pay-type.shared{color:var(--mut)}
 </style>
 </head>
@@ -241,7 +243,7 @@ function itemSheet(index){
 
 async function save(id,nr,keepUpdated=false){const e=EV[id];if(!e)return;if(!keepUpdated)e.updated=Date.now();updateOrder();if(!nr)render();const d=await seal(e);if(!EV[id])return;try{await db.doc(P+'/'+id).set(d)}catch{toast('保存に失敗しました')}}
 async function saveSet(){render();try{await db.doc(P+'/_settings').set(await seal(S))}catch{toast('保存に失敗しました')}}
-function ask(msg,ok='削除'){return new Promise(r=>{const m=document.createElement('div');m.className='mod';m.innerHTML=`<div class="box"><p>${esc(msg)}</p><div class="row"><button data-v="0" style="flex:1">キャンセル</button><button class="rd" data-v="1" style="flex:1">${esc(ok)}</button></div></div>`;m.onclick=e=>{const b=e.target.closest('button');if(b||e.target===m){m.remove();r(!!b&&b.dataset.v==='1')}};document.body.appendChild(m)})}
+function ask(msg,ok='削除',primary=false){return new Promise(r=>{const m=document.createElement('div');m.className='mod';m.innerHTML=`<div class="box"><p>${esc(msg)}</p><div class="row"><button data-v="0" style="flex:1">キャンセル</button><button class="${primary?'p':'rd'}" data-v="1" style="flex:1">${esc(ok)}</button></div></div>`;m.onclick=e=>{const b=e.target.closest('button');if(b||e.target===m){m.remove();r(!!b&&b.dataset.v==='1')}};document.body.appendChild(m)})}
 function askText(title){return new Promise(r=>{const m=document.createElement('div');m.className='mod';m.innerHTML=`<div class="box"><p>${esc(title)}</p><div class="row" style="margin-top:0"><input id="mtx" maxlength="40"></div><div class="row"><button data-v="0" style="flex:1">キャンセル</button><button class="p" data-v="1" style="flex:1">OK</button></div></div>`;
  const x=m.querySelector('#mtx'),done=v=>{m.remove();r(v)},ok=()=>{const v=x.value.trim();if(!v){x.focus();return}done(v)};
  m.onclick=e=>{const b=e.target.closest('button');if(b)b.dataset.v==='1'?ok():done(null);else if(e.target===m)done(null)};
@@ -285,7 +287,7 @@ app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closes
  if(a==='logout')return logout();
  if(a==='newev')return askText('イベント名').then(n=>{if(!n)return;const id=crypto.randomUUID().slice(0,8);EV[id]={name:n,created:Date.now(),items:[]};cur=id;view='edit';save(id)});
  if(a==='set'){view='set';return render()}
- if(a==='chk'){const v=EV[d.id];if(!v)return;const next=b.checked;b.checked=!!v.done;return ask(`『${v.name||'（名称なし）'}』${next?'を清算済みにしますか？':'の清算済みを解除しますか？'}`,'OK').then(ok=>{if(ok&&EV[d.id]){EV[d.id].done=next;save(d.id,false,true)}})}
+ if(a==='chk'){const v=EV[d.id];if(!v)return;const next=b.checked;b.checked=!!v.done;return ask(`『${v.name||'（名称なし）'}』${next?'を清算済みにしますか？':'の清算済みを解除しますか？'}`,'OK',true).then(ok=>{if(ok&&EV[d.id]){EV[d.id].done=next;save(d.id,false,true)}})}
  if(a==='edit'){cur=d.id;view='edit';const v=EV[cur],k=v.items.filter(it=>(it.name||'').trim());if(k.length!==v.items.length){v.items=k;return save(cur)}return render()}
  if(a==='back'){if(view==='edit'&&e&&!(e.name||'').trim()){const id=cur;delete EV[id];updateOrder();Promise.resolve(db.doc(P+'/'+id).delete()).catch(()=>{})}view='list';return render()}
  if(a==='eye'){const i=$('#npw');i.type=i.type==='password'?'text':'password';return}
