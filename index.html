@@ -59,8 +59,14 @@ input,select,textarea{font-size:16px}
 .sheet input{width:100%;font-size:16px}
 .sheet .sg{flex-direction:row;gap:8px;width:100%}
 .sheet .sg button{flex:1;padding:8px 10px}
-.sheet .sg .on{background:var(--choice-ac,#2f6df6);border-color:var(--choice-ac,#2f6df6);color:#fff}
-.sheet-handle{width:42px;height:5px;border-radius:8px;background:var(--mut);opacity:.6;margin:0 auto 14px;touch-action:none;cursor:grab}
+.sheet .sg [data-choice="payer"][data-value="a"].on{background:var(--payer-a,#2f6df6);border-color:var(--payer-a,#2f6df6);color:#fff}
+.sheet .sg [data-choice="payer"][data-value="b"].on{background:var(--payer-b,#16a085);border-color:var(--payer-b,#16a085);color:#fff}
+.sheet-handle{height:26px;margin:-8px -8px 6px;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center}
+.sheet-handle:after{content:"";width:42px;height:5px;border-radius:8px;background:var(--mut);opacity:.6}
+.user-colors>input:not([type="color"]){flex:1;min-width:0;width:0}
+.user-colors>input[type="color"]{flex:none;width:30px;height:30px;border:0;border-radius:50%;padding:0;overflow:hidden;cursor:pointer;background:transparent}
+.user-colors>input[type="color"]::-webkit-color-swatch-wrapper{padding:0}
+.user-colors>input[type="color"]::-webkit-color-swatch{border:1px solid var(--line);border-radius:50%}
 .sheet.expanded{height:90dvh}
 .sheet .actions{display:flex;gap:8px;margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
 .sheet .actions button{flex:1}
@@ -99,11 +105,11 @@ const THEME_KEY='warikan-theme';
 function getTheme(){try{const v=localStorage.getItem(THEME_KEY);return v==='light'||v==='dark'?v:'system'}catch{return 'system'}}
 function applyTheme(v){if(v==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',v)}
 applyTheme(getTheme());
-function applyChoiceColor(){document.documentElement.style.setProperty('--choice-ac',/^#[0-9a-fA-F]{6}$/.test(S.choiceColor)?S.choiceColor:'#2f6df6')}
+function applyChoiceColor(){document.documentElement.style.setProperty('--payer-a',S.colorA||'#2f6df6');document.documentElement.style.setProperty('--payer-b',S.colorB||'#16a085')}
 const idHash=async id=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode('warikan-id-v1:'+id)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const te=new TextEncoder(),td=new TextDecoder();
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const DEF={a:'shu',b:'mari',ra:1,rb:2,choiceColor:'#2f6df6'};let S={...DEF};let db=null,KEY=null,P='',RID='',EV={},ORDER=[],cur=null,view='list',unsub=null,armed=null;
+const DEF={a:'shu',b:'mari',ra:1,rb:2,colorA:'#2f6df6',colorB:'#16a085'};let S={...DEF};let db=null,KEY=null,P='',RID='',EV={},ORDER=[],cur=null,view='list',unsub=null,armed=null;
 async function derive(id,pw){const m=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveBits']);
  const b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:te.encode('warikan:'+id),iterations:250000,hash:'SHA-256'},m,512));
  return{key:await crypto.subtle.importKey('raw',b.slice(0,32),'AES-GCM',false,['encrypt','decrypt']),room:[...b.slice(32)].map(x=>x.toString(16).padStart(2,'0')).join('')}}
@@ -164,11 +170,10 @@ function setView(){const t=S.ra+S.rb;
  <div class="card"><div class="mut">ログインID</div><div class="row"><input id="nid" value="${esc(RID)}" maxlength="30"><button data-act="rid">変更</button></div></div>
  <div class="card"><div class="mut">パスワード</div><div class="row"><span class="pwb"><input id="npw" type="password" placeholder="新しいパス（8文字以上）" autocomplete="new-password"><button type="button" class="eye" data-act="eye" aria-label="パスワードを表示" title="表示／非表示"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span><button data-act="pw">変更</button></div></div>
  <div class="card"><div class="mut">ユーザー名</div>
- <div class="row"><input data-s="a" value="${esc(S.a)}" maxlength="12"><input data-s="b" value="${esc(S.b)}" maxlength="12"></div>
+ <div class="row user-colors"><input data-s="a" value="${esc(S.a)}" maxlength="12"><input type="color" data-color="colorA" value="${esc(S.colorA||'#2f6df6')}" aria-label="ユーザ1の色"><input data-s="b" value="${esc(S.b)}" maxlength="12"><input type="color" data-color="colorB" value="${esc(S.colorB||'#16a085')}" aria-label="ユーザ2の色"></div>
  <div class="mut" style="margin-top:12px">支払い比率（${esc(S.a)} : ${esc(S.b)}）</div>
  <div class="row"><input data-s="ra" type="number" inputmode="decimal" min="0.1" step="any" value="${S.ra}"><b>:</b><input data-s="rb" type="number" inputmode="decimal" min="0.1" step="any" value="${S.rb}"></div>
  <div class="mut" style="margin-top:8px">「共用分」を立て替えたとき、相手からもらう額：<div style="padding-left:16px">${esc(S.a)}が払った → 全額の${pct(S.rb/t)}<br>${esc(S.b)}が払った → 全額の${pct(S.ra/t)}</div></div></div>
- <div class="card"><div class="mut">品目選択ボタンの色</div><div class="row"><input id="choiceColor" type="color" value="${esc(S.choiceColor||'#2f6df6')}" aria-label="品目選択ボタンの色" style="width:70px;height:42px;padding:3px"><span class="mut">選択時の色</span></div></div>
  <div class="card"><div class="mut">表示モード</div><div class="seg">${[['light','ライト'],['dark','ダーク'],['system','システム']].map(([v,l])=>`<button type="button" data-act="theme" data-v="${v}" class="${getTheme()===v?'on':''}" aria-pressed="${getTheme()===v}">${l}</button>`).join('')}</div></div>
  <button class="d" data-act="logout" style="width:100%">ログアウト</button></div>`}
 const settleCard=e=>{const c=calc(e);return`<div class="row" style="margin:0"><span class="big" style="font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${settleText(c.bal)}</span><span class="sp mut" style="white-space:nowrap">${e.items.length}品目　${yen(c.total)}</span></div>`};
@@ -210,6 +215,11 @@ function itemSheet(index){
  handle.addEventListener('pointermove',ev=>{if(!drag)return;drag.dy=ev.clientY-drag.y;sheet.style.transform=`translateY(${Math.max(0,drag.dy)}px)`});
  const finish=()=>{if(!drag)return;const dy=drag.dy;drag=null;sheet.style.transform='';if(dy>110)close();else if(dy< -45)sheet.classList.add('expanded');else if(dy>45)sheet.classList.remove('expanded')};
  handle.addEventListener('pointerup',finish);handle.addEventListener('pointercancel',finish);
+ let touchY=null,touchDelta=0;
+ handle.addEventListener('touchstart',ev=>{if(ev.touches.length!==1)return;touchY=ev.touches[0].clientY;touchDelta=0;drag=null},{passive:true});
+ handle.addEventListener('touchmove',ev=>{if(touchY===null)return;ev.preventDefault();touchDelta=ev.touches[0].clientY-touchY;sheet.style.transform=`translateY(${Math.max(0,touchDelta)}px)`},{passive:false});
+ handle.addEventListener('touchend',()=>{if(touchY===null)return;touchY=null;sheet.style.transform='';if(touchDelta>110)close();else if(touchDelta< -45)sheet.classList.add('expanded');else if(touchDelta>45)sheet.classList.remove('expanded');touchDelta=0});
+ handle.addEventListener('touchcancel',()=>{touchY=null;sheet.style.transform=''})
  document.body.appendChild(m);
 }
 
@@ -258,7 +268,7 @@ app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closes
  if(a==='logout')return logout();
  if(a==='newev')return askText('イベント名').then(n=>{if(!n)return;const id=crypto.randomUUID().slice(0,8);EV[id]={name:n,created:Date.now(),items:[]};cur=id;view='edit';save(id)});
  if(a==='set'){view='set';return render()}
- if(a==='chk'){const v=EV[d.id];if(!v)return;const next=b.checked;b.checked=!!v.done;return ask(`『${v.name||'（名称なし）'}』の${next?'清算済みにしますか？':'清算済みを解除しますか？'}`,'OK').then(ok=>{if(ok&&EV[d.id]){EV[d.id].done=next;save(d.id,false,true)}})}
+ if(a==='chk'){const v=EV[d.id];if(!v)return;const next=b.checked;b.checked=!!v.done;return ask(`『${v.name||'（名称なし）'}』${next?'を清算済みにしますか？':'の清算済みを解除しますか？'}`,'OK').then(ok=>{if(ok&&EV[d.id]){EV[d.id].done=next;save(d.id,false,true)}})}
  if(a==='edit'){cur=d.id;view='edit';const v=EV[cur],k=v.items.filter(it=>(it.name||'').trim());if(k.length!==v.items.length){v.items=k;return save(cur)}return render()}
  if(a==='back'){if(view==='edit'&&e&&!(e.name||'').trim()){const id=cur;delete EV[id];updateOrder();Promise.resolve(db.doc(P+'/'+id).delete()).catch(()=>{})}view='list';return render()}
  if(a==='eye'){const i=$('#npw');i.type=i.type==='password'?'text':'password';return}
@@ -271,7 +281,7 @@ app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closes
 app.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('.item-read')){ev.preventDefault();itemSheet(+ev.target.dataset.i)}});
 app.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.f==='amount')t.value=t.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'')});
 app.addEventListener('change',ev=>{const t=ev.target,k=t.dataset.s,f=t.dataset.f;
- if(t.id==='choiceColor'){S.choiceColor=t.value;applyChoiceColor();return saveSet()}
+ if(t.dataset.color){S[t.dataset.color]=t.value;applyChoiceColor();return saveSet()}
  if(k){const n={...S};if(k==='ra'||k==='rb'){const v=+t.value;if(!(v>0))return toast('比率は0より大きい数にしてください')||render();n[k]=v}
   else{const v=t.value.trim().slice(0,12),o=k==='a'?S.b:S.a;if(!v||v===o)return toast('名前が空か重複しています')||render();n[k]=v}
   S=n;return saveSet()}
