@@ -51,6 +51,20 @@ button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(
 @keyframes skel{to{transform:translateX(100%)}}
 @media(prefers-reduced-motion:reduce){.skel:after{animation:none}}
 input,select,textarea{font-size:16px}
+
+/* 品目編集ボトムシート */
+.mod.sheet-layer{align-items:flex-end;padding:0}
+.sheet{width:100%;max-width:640px;background:var(--card);color:var(--fg);border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));max-height:90dvh;overflow-y:auto;box-shadow:0 -4px 24px rgba(0,0,0,.12)}
+.sheet .lb{margin-top:14px;margin-bottom:5px}
+.sheet input{width:100%;font-size:16px}
+.sheet .sg{flex-direction:row;gap:8px;width:100%}
+.sheet .sg button{flex:1;padding:8px 10px}
+.sheet .actions{display:flex;gap:8px;margin-top:24px}
+.sheet .actions button{flex:1}
+.item-read{cursor:pointer}
+.item-read .row{justify-content:space-between;gap:12px}
+.item-read .name{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.item-read .amount{white-space:nowrap;font-weight:600}
 </style>
 </head>
 <body>
@@ -154,12 +168,40 @@ function setView(){const t=S.ra+S.rb;
  <button class="d" data-act="logout" style="width:100%">ログアウト</button></div>`}
 const settleCard=e=>{const c=calc(e);return`<div class="row" style="margin:0"><span class="big" style="font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${settleText(c.bal)}</span><span class="sp mut" style="white-space:nowrap">${e.items.length}品目　${yen(c.total)}</span></div>`};
 const refreshSettle=()=>{const x=$('#settle');if(x&&EV[cur])x.innerHTML=settleCard(EV[cur])};
-function editView(){const e=EV[cur],nm=k=>esc(S[k]);
+function editView(){const e=EV[cur];
  return`<div class="hd nb">${BACK}<input class="hn" data-f="name" value="${esc(e.name)}" placeholder="イベント名" maxlength="40"><button class="pl" data-act="addi" aria-label="品目を追加" title="品目を追加">+</button></div>
  <div class="fx"><div class="card" id="settle" style="margin:0;border:0">${settleCard(e)}</div></div>
  <div class="sc">
- ${e.items.map((it,i)=>[it,i]).reverse().map(([it,i])=>`<div class="card sw" data-k="item" data-i="${i}"><div class="row" style="margin:0"><input data-f="iname" value="${esc(it.name)}" maxlength="40" style="flex:1;min-width:0"><div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px"><input data-f="amount" type="text" inputmode="numeric" autocomplete="off" value="${it.amount||''}" style="flex:1;min-width:0;width:100%"><span>円</span></div></div>
- <div class="row" style="flex-wrap:wrap;margin:6px 0 0;gap:4px 8px"><span class="grp"><span class="sg">${['a','b'].map(k=>`<button class="${it.payer===k?'on':''}" data-act="pick" data-k="payer" data-v="${k}">${nm(k)}</button>`).join('')}</span>が</span><span class="grp"><span class="sg">${[['full','相手の分'],['shared','共用分']].map(([k,l])=>`<button class="${it.type===k?'on':''}" data-act="pick" data-k="type" data-v="${k}">${l}</button>`).join('')}</span>を支払った</span></div></div>`).join('')}</div>`}
+ ${e.items.map((it,i)=>[it,i]).reverse().map(([it,i])=>`<div class="card sw item-read" data-k="item" data-i="${i}" data-act="itemedit" role="button" tabindex="0" aria-label="${esc(it.name||'品目')}を編集">
+ <div class="row" style="margin:0"><span class="name">${esc(it.name||'（品目なし）')}</span><span class="amount">${yen(+it.amount||0)}</span></div>
+ <div class="mut" style="margin-top:4px">${esc(S[it.payer]||S.a)}が${it.type==='full'?'相手の分':'共用分'}を支払った</div></div>`).join('')}</div>`}
+function itemSheet(index){
+ const e=EV[cur];if(!e)return;
+ const fresh=index===null,it=fresh?{name:'',amount:0,payer:'a',type:'shared'}:e.items[index];if(!it)return;
+ const draft={...it},m=document.createElement('div');m.className='mod sheet-layer';
+ m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${fresh?'品目追加':'品目編集'}">
+ <div class="big">${fresh?'品目追加':'品目編集'}</div>
+ <div class="lb">品目</div><input data-field="name" maxlength="40" value="${esc(draft.name)}">
+ <div class="lb">金額</div><input data-field="amount" type="text" inputmode="numeric" autocomplete="off" value="${draft.amount||''}">
+ <div class="lb">誰が</div><div class="sg">${['a','b'].map(k=>`<button type="button" data-choice="payer" data-value="${k}" class="${draft.payer===k?'on':''}">${esc(S[k])}</button>`).join('')}</div>
+ <div class="lb">何を</div><div class="sg">${[['full','相手の分'],['shared','共用分']].map(([k,v])=>`<button type="button" data-choice="type" data-value="${k}" class="${draft.type===k?'on':''}">${v}</button>`).join('')}</div>
+ <div class="actions"><button type="button" data-sheet="cancel">キャンセル</button><button type="button" class="p" data-sheet="save">保存</button></div></div>`;
+ const close=()=>m.remove();
+ m.addEventListener('input',ev=>{if(ev.target.dataset.field==='amount')ev.target.value=ev.target.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'')});
+ m.addEventListener('click',ev=>{if(ev.target===m)return close();const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.choice){draft[b.dataset.choice]=b.dataset.value;m.querySelectorAll(`[data-choice="${b.dataset.choice}"]`).forEach(x=>x.classList.toggle('on',x===b));return}
+  if(b.dataset.sheet==='cancel')return close();
+  if(b.dataset.sheet==='save'){
+   draft.name=m.querySelector('[data-field="name"]').value.slice(0,40);
+   draft.amount=Math.max(0,Math.round(+m.querySelector('[data-field="amount"]').value||0));
+   if(!EV[cur]||EV[cur]!==e)return close();
+   if(fresh)e.items.push(draft);else if(e.items[index]===it)Object.assign(it,draft);else return close();
+   close();save(cur);
+  }
+ });
+ document.body.appendChild(m);
+}
+
 async function save(id,nr,keepUpdated=false){const e=EV[id];if(!e)return;if(!keepUpdated)e.updated=Date.now();updateOrder();if(!nr)render();const d=await seal(e);if(!EV[id])return;try{await db.doc(P+'/'+id).set(d)}catch{toast('保存に失敗しました')}}
 async function saveSet(){render();try{await db.doc(P+'/_settings').set(await seal(S))}catch{toast('保存に失敗しました')}}
 function ask(msg,ok='削除'){return new Promise(r=>{const m=document.createElement('div');m.className='mod';m.innerHTML=`<div class="box"><p>${esc(msg)}</p><div class="row"><button data-v="0" style="flex:1">キャンセル</button><button class="rd" data-v="1" style="flex:1">${esc(ok)}</button></div></div>`;m.onclick=e=>{const b=e.target.closest('button');if(b||e.target===m){m.remove();r(!!b&&b.dataset.v==='1')}};document.body.appendChild(m)})}
@@ -213,7 +255,9 @@ app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closes
  if(a==='rid')return ask(`IDを「${$('#nid').value.trim()}」に変更します。`,'変更').then(ok=>ok&&renameId($('#nid').value));
  if(!e)return;
  if(a==='pick'){const it=e.items[+b.closest('[data-i]').dataset.i];it[d.k]=d.v;return save(cur)}
- if(a==='addi'){e.items.push({name:'',amount:0,payer:'a',type:'shared'});return save(cur)}});
+ if(a==='itemedit')return itemSheet(+b.closest('[data-i]').dataset.i);
+ if(a==='addi')return itemSheet(null)});
+app.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('.item-read')){ev.preventDefault();itemSheet(+ev.target.dataset.i)}});
 app.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.f==='amount')t.value=t.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'')});
 app.addEventListener('change',ev=>{const t=ev.target,k=t.dataset.s,f=t.dataset.f;
  if(k){const n={...S};if(k==='ra'||k==='rb'){const v=+t.value;if(!(v>0))return toast('比率は0より大きい数にしてください')||render();n[k]=v}
