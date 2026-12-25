@@ -78,8 +78,11 @@ input,select,textarea{font-size:16px}
   .amount-check input{width:18px;height:18px;flex:none;accent-color:var(--ac)}
   .sheet input:disabled{opacity:.45}
   .item-read .amount.undecided-label{font-size:13px}
-  .item-menu button{display:block;width:100%;text-align:left;padding:13px;margin:5px 0;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
-  .item-menu button.d{color:var(--ng)}
+  .item-menu .menu-title{font-size:17px;font-weight:700;overflow-wrap:anywhere;margin:6px 0 16px}
+  .item-menu .menu-options{display:flex;flex-direction:column;gap:8px}
+  .item-menu .menu-options button{width:100%;text-align:left;padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+  .item-menu .menu-options button.d{color:var(--ng)}
+  .item-menu .actions{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
   .btn-spinner{display:inline-block;width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:middle;animation:btn-spin .7s linear infinite}
   @keyframes btn-spin{to{transform:rotate(360deg)}}
   @media(prefers-reduced-motion:reduce){.btn-spinner{animation-duration:1.5s}}
@@ -241,10 +244,14 @@ function itemMenu(index){
  const sourceId=cur,e=EV[sourceId],it=e?.items[index];if(!it)return;
  const m=document.createElement('div');m.className='mod sheet-layer';
  m.innerHTML=`<div class="sheet item-menu" role="dialog" aria-modal="true" aria-label="品目の操作">
- <div class="sheet-handle" aria-hidden="true"></div><div class="big" style="margin-bottom:12px;overflow-wrap:anywhere">${esc(it.name||'（品目なし）')}</div>
- <button type="button" data-menu="edit">編集</button><button type="button" data-menu="copy">コピーして新規作成</button>
+ <div class="sheet-handle" aria-hidden="true"></div>
+ <div class="menu-title">${esc(it.name||'（品目なし）')}</div>
+ <div class="menu-options">
+ <button type="button" data-menu="edit">編集</button>
+ <button type="button" data-menu="copy">コピーして新規作成</button>
  <button type="button" class="d" data-menu="delete">削除</button>
- <button type="button" data-menu="cancel" style="text-align:center;border:1px solid var(--line);border-radius:8px;margin-top:16px">キャンセル</button></div>`;
+ </div>
+ <div class="actions"><button type="button" data-menu="cancel">キャンセル</button></div></div>`;
  m.addEventListener('click',async ev=>{if(ev.target===m){m.remove();return}const b=ev.target.closest('[data-menu]');if(!b)return;
  const action=b.dataset.menu;if(action==='cancel')return m.remove();if(EV[sourceId]?.items[index]!==it)return m.remove();
  if(action==='edit'){m.remove();return itemSheet(index,sourceId)}
