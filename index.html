@@ -78,7 +78,8 @@ input,select,textarea{font-size:16px}
   .amount-check input{width:18px;height:18px;flex:none;accent-color:var(--ac)}
   .sheet input:disabled{opacity:.45}
   .item-read .amount.undecided-label{font-size:13px}
-  .copy-target{display:block;width:100%;text-align:left;margin:8px 0;padding:12px}
+  .item-menu button{display:block;width:100%;text-align:left;padding:13px;margin:5px 0;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
+  .item-menu button.d{color:var(--ng)}
 .item-read .row{justify-content:space-between;gap:12px}
 .item-read .name{font-weight:600;min-width:0;overflow-wrap:anywhere}
 .item-read .amount{white-space:nowrap;font-weight:600}
@@ -224,7 +225,7 @@ function editView(){const e=EV[cur];
  return`<div class="hd nb">${BACK}<input class="hn" data-f="name" value="${esc(e.name)}" placeholder="イベント名" maxlength="40"><button class="pl" data-act="addi" aria-label="品目を追加" title="品目を追加">+</button></div>
  <div class="fx"><div class="card" id="settle" style="margin:0;border:0">${settleCard(e)}</div></div>
  <div class="sc">
- ${e.items.map((it,i)=>[it,i]).reverse().map(([it,i])=>`<div class="card sw item-read${it.undecided?' undecided':''}" data-k="item" data-i="${i}" data-act="itemedit" role="button" tabindex="0" aria-label="${esc(it.name||'品目')}を編集">
+ ${e.items.map((it,i)=>[it,i]).reverse().map(([it,i])=>`<div class="card item-read${it.undecided?' undecided':''}" data-k="item" data-i="${i}" data-act="itemedit" role="button" tabindex="0" aria-label="${esc(it.name||'品目')}を編集">
  <div class="row" style="margin:0"><span class="name">${esc(it.name||'（品目なし）')}</span><span class="amount${it.undecided?' undecided-label':''}">${it.undecided?'金額未定':yen(+it.amount||0)}</span></div>
  <div class="mut" style="margin-top:4px"><span class="payer-pill" data-payer="${it.payer==='b'?'b':'a'}">${esc(S[it.payer]||S.a)}</span> が<span class="pay-type${it.type==='shared'?' shared':''}">${it.type==='full'?'相手の分':'共用分'}</span>を支払った</div></div>`).join('')}</div>`}
 function showPalette(key){if(!['colorA','colorB'].includes(key))return;
@@ -233,23 +234,44 @@ function showPalette(key){if(!['colorA','colorB'].includes(key))return;
  m.addEventListener('click',ev=>{const b=ev.target.closest('button');if(b?.dataset.palette){S[key]=b.dataset.palette;applyChoiceColor();m.remove();saveSet()}else if(ev.target===m||b?.dataset.dismiss)m.remove()});
  document.body.appendChild(m);
 }
-function copyItemToEvent(sourceId,item){
- const targets=ORDER.filter(id=>EV[id]);
+function itemMenu(index){
+ const sourceId=cur,e=EV[sourceId],it=e?.items[index];if(!it)return;
  const m=document.createElement('div');m.className='mod sheet-layer';
- m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="コピー先イベントを選択">
- <div class="big" style="margin-bottom:12px">コピー先イベントを選択</div>
- <div class="mut" style="margin-bottom:12px">『${esc(item.name||'（品目なし）')}』をコピー</div>
- ${targets.map(id=>`<button type="button" class="copy-target" data-copy-id="${esc(id)}">${esc(EV[id].name||'（名称なし）')}${id===sourceId?'（現在のイベント）':''}</button>`).join('')}
- <button type="button" data-copy-cancel="1" style="width:100%;margin-top:12px">キャンセル</button></div>`;
- m.addEventListener('click',ev=>{if(ev.target===m||ev.target.closest('[data-copy-cancel]'))return m.remove();
- const b=ev.target.closest('[data-copy-id]');if(!b)return;
- const id=b.dataset.copyId;if(!EV[id]||!EV[sourceId]||!EV[sourceId].items.includes(item))return m.remove();
- EV[id].items.push({...item});m.remove();save(id,id!==cur);toast('コピーしました');});
- document.body.appendChild(m);
+ m.innerHTML=`<div class="sheet item-menu" role="dialog" aria-modal="true" aria-label="品目の操作">
+ <div class="sheet-handle" aria-hidden="true"></div>
+ <div class="big" style="margin-bottom:12px;overflow-wrap:anywhere">${esc(it.name||'（品目なし）')}</div>
+ <button type="button" data-menu="edit">編集</button>
+ <button type="button" data-menu="copy">コピーして新規作成</button>
+ <button type="button" class="d" data-menu="delete">削除</button>
+ <button type="button" data-menu="cancel" style="text-align:center;border:1px solid var(--line);border-radius:8px;margin-top:16px">キャンセル</button></div>`;
+ m.addEventListener('click',async ev=>{
+  if(ev.target===m){m.remove();return}
+  const b=ev.target.closest('[data-menu]');if(!b)return;
+  const action=b.dataset.menu;m.remove();
+  if(action==='cancel'||EV[sourceId]?.items[index]!==it)return;
+  if(action==='edit')return itemSheet(index,sourceId);
+  if(action==='copy')return copyTargetPopup(sourceId,it);
+  if(action==='delete'&&await confirmSheet(`『${it.name||'（名称なし）'}』を削除しますか？`)){
+   if(EV[sourceId]?.items[index]!==it)return;
+   e.items.splice(index,1);save(sourceId);
+  }
+ });document.body.appendChild(m);
 }
-function itemSheet(index){
- const e=EV[cur];if(!e)return;
- const fresh=index===null,it=fresh?{name:'',amount:0,payer:'a',type:'shared',undecided:false}:e.items[index];if(!it)return;
+function copyTargetPopup(sourceId,it){
+ const ids=ORDER.filter(id=>EV[id]);if(!ids.length)return;
+ const m=document.createElement('div');m.className='mod';
+ m.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="コピー先イベントを選択">
+ <p>追加先のイベントを選択</p>
+ <select data-copy-target style="width:100%;margin:8px 0 16px">${ids.map(id=>`<option value="${esc(id)}" ${id===sourceId?'selected':''}>${esc(EV[id].name||'（名称なし）')}</option>`).join('')}</select>
+ <div class="row"><button type="button" data-copy="cancel" style="flex:1">キャンセル</button><button type="button" class="p" data-copy="next" style="flex:1">次へ</button></div></div>`;
+ m.addEventListener('click',ev=>{if(ev.target===m){m.remove();return}const b=ev.target.closest('[data-copy]');if(!b)return;
+  const id=m.querySelector('[data-copy-target]').value;m.remove();
+  if(b.dataset.copy==='next'&&EV[id])itemSheet(null,id,{...it});
+ });document.body.appendChild(m);
+}
+function itemSheet(index,targetId=cur,initial=null){
+ const e=EV[targetId];if(!e)return;
+ const fresh=index===null,it=fresh?(initial?{...initial}:{name:'',amount:0,payer:'a',type:'shared',undecided:false}):e.items[index];if(!it)return;
  const draft={...it},m=document.createElement('div');m.className='mod sheet-layer';
  m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${fresh?'品目追加':'品目編集'}">
  <div class="sheet-handle" role="button" tabindex="0" aria-label="ボトムシートをドラッグ"></div>
@@ -258,7 +280,6 @@ function itemSheet(index){
  <label class="amount-check"><input type="checkbox" data-field="undecided" ${draft.undecided?'checked':''}>金額未定</label>
  <div class="lb">誰が</div><div class="sg">${['a','b'].map(k=>`<button type="button" data-choice="payer" data-value="${k}" class="${draft.payer===k?'on':''}">${esc(S[k])}</button>`).join('')}</div>
  <div class="lb">何を</div><div class="sg">${[['full','相手の分'],['shared','共用分']].map(([k,v])=>`<button type="button" data-choice="type" data-value="${k}" class="${draft.type===k?'on':''}">${v}</button>`).join('')}</div>
- ${fresh?'':'<button type="button" data-sheet="copy" style="width:100%;margin-top:18px">品目をコピー</button>'}
  <div class="actions"><button type="button" data-sheet="cancel">キャンセル</button><button type="button" class="p" data-sheet="save">保存</button></div></div>`;
  const close=()=>m.remove();
  m.addEventListener('change',ev=>{if(ev.target.dataset.field==='undecided')m.querySelector('[data-field="amount"]').disabled=ev.target.checked});
@@ -266,14 +287,13 @@ function itemSheet(index){
  m.addEventListener('click',ev=>{if(ev.target===m)return close();const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.choice){draft[b.dataset.choice]=b.dataset.value;m.querySelectorAll(`[data-choice="${b.dataset.choice}"]`).forEach(x=>x.classList.toggle('on',x===b));return}
   if(b.dataset.sheet==='cancel')return close();
-  if(b.dataset.sheet==='copy'){if(e.items[index]!==it)return close();close();return copyItemToEvent(cur,it)}
   if(b.dataset.sheet==='save'){
    draft.name=m.querySelector('[data-field="name"]').value.slice(0,40);
    draft.amount=Math.max(0,Math.round(+m.querySelector('[data-field="amount"]').value||0));
    draft.undecided=m.querySelector('[data-field="undecided"]').checked;
-   if(!EV[cur]||EV[cur]!==e)return close();
+   if(!EV[targetId]||EV[targetId]!==e)return close();
    if(fresh)e.items.push(draft);else if(e.items[index]===it)Object.assign(it,draft);else return close();
-   close();save(cur);
+   close();save(targetId,targetId!==cur);
   }
  });
  const handle=m.querySelector('.sheet-handle'),sheet=m.querySelector('.sheet');
@@ -327,7 +347,7 @@ const lpEnd=()=>{clearTimeout(lpT);lpT=null;if(lpd)setTimeout(()=>lpd=false,150)
 document.addEventListener('pointerup',lpEnd);document.addEventListener('pointercancel',lpEnd);
 app.addEventListener('contextmenu',e=>{if(e.target.closest('.ev'))e.preventDefault()});
 let sw=null,swiped=false;
-app.addEventListener('pointerdown',e=>{const c=e.target.closest('.sw');if(!c||e.target.closest('input,select'))return;sw={c,x:e.clientX,y:e.clientY,id:e.pointerId,on:false,dx:0}});
+app.addEventListener('pointerdown',e=>{const c=e.target.closest('.sw');if(!c||c.dataset.k!=='ev'||e.target.closest('input,select'))return;sw={c,x:e.clientX,y:e.clientY,id:e.pointerId,on:false,dx:0}});
 app.addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
  if(!sw.on){if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5){sw.on=true;sw.c.style.transition='none';try{sw.c.setPointerCapture(sw.id)}catch{}}else{if(Math.abs(dy)>12)sw=null;return}}
  sw.dx=dx;sw.c.style.transform=`translateX(${dx}px)`;sw.c.style.opacity=1-Math.min(.6,Math.abs(dx)/300)});
@@ -351,9 +371,9 @@ app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closes
  if(a==='rid')return ask(`IDを「${$('#nid').value.trim()}」に変更します。`,'変更').then(ok=>ok&&renameId($('#nid').value));
  if(!e)return;
  if(a==='pick'){const it=e.items[+b.closest('[data-i]').dataset.i];it[d.k]=d.v;return save(cur)}
- if(a==='itemedit')return itemSheet(+b.closest('[data-i]').dataset.i);
+ if(a==='itemedit')return itemMenu(+b.closest('[data-i]').dataset.i);
  if(a==='addi')return itemSheet(null)});
-app.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('.item-read')){ev.preventDefault();itemSheet(+ev.target.dataset.i)}});
+app.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('.item-read')){ev.preventDefault();itemMenu(+ev.target.dataset.i)}});
 app.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.f==='amount')t.value=t.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'')});
 app.addEventListener('change',ev=>{const t=ev.target,k=t.dataset.s,f=t.dataset.f;
  
