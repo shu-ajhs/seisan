@@ -80,6 +80,9 @@ input,select,textarea{font-size:16px}
   .item-read .amount.undecided-label{font-size:13px}
   .item-menu button{display:block;width:100%;text-align:left;padding:13px;margin:5px 0;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
   .item-menu button.d{color:var(--ng)}
+  .btn-spinner{display:inline-block;width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:middle;animation:btn-spin .7s linear infinite}
+  @keyframes btn-spin{to{transform:rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){.btn-spinner{animation-duration:1.5s}}
 .item-read .row{justify-content:space-between;gap:12px}
 .item-read .name{font-weight:600;min-width:0;overflow-wrap:anywhere}
 .item-read .amount{white-space:nowrap;font-weight:600}
@@ -288,7 +291,7 @@ function itemSheet(index,targetId=cur,initial=null){
    draft.amount=Math.max(0,Math.round(+m.querySelector('[data-field="amount"]').value||0));
    draft.undecided=m.querySelector('[data-field="undecided"]').checked;
    if(!EV[targetId]||EV[targetId]!==e||(!fresh&&e.items[index]!==it))return close();
-   const btn=b;savingItem=true;btn.disabled=true;btn.textContent='保存中…';
+   const btn=b;savingItem=true;btn.disabled=true;btn.innerHTML='<span class="btn-spinner" role="status" aria-label="保存中"></span>';
    const items=fresh?[...e.items,{...draft}]:e.items.map((v,i)=>i===index?{...draft}:v);
    const ok=await persistEvent(targetId,{...e,items});
    savingItem=false;btn.disabled=false;btn.textContent='保存';
@@ -326,7 +329,7 @@ function confirmSheet(msg,ok='削除',primary=false,onConfirm=null){return new P
  m.addEventListener('click',async ev=>{if(saving)return;const b=ev.target.closest('[data-confirm]');if(!b){if(ev.target===m)done(false);return}
  if(b.dataset.confirm!=='1')return done(false);
  if(!onConfirm)return done(true);
- saving=true;b.disabled=true;const text=b.textContent;b.textContent='処理中…';
+ saving=true;b.disabled=true;const text=b.textContent;b.innerHTML='<span class="btn-spinner" role="status" aria-label="処理中"></span>';
  let ok=false;try{ok=await onConfirm()}catch(e){console.error(e);toast('処理に失敗しました')}
  saving=false;b.disabled=false;b.textContent=text;if(ok)done(true);
  });
