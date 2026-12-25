@@ -61,15 +61,13 @@ input,select,textarea{font-size:16px}
 .sheet .sg button{flex:1;padding:8px 10px}
 .sheet .sg [data-choice="payer"][data-value="a"].on{background:var(--payer-a,#2f6df6);border-color:var(--payer-a,#2f6df6);color:#fff;font-weight:700}
 .sheet .sg [data-choice="payer"][data-value="b"].on{background:var(--payer-b,#16a085);border-color:var(--payer-b,#16a085);color:#fff;font-weight:700}
-.sheet-handle{height:26px;margin:-8px -8px 6px;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center}
-.sheet-handle:after{content:"";width:42px;height:5px;border-radius:8px;background:var(--mut);opacity:.6}
+
 .user-colors>input:not([type="color"]){flex:1;min-width:0;width:0}
 .user-colors>input[type="color"]{flex:none;width:30px;height:30px;border:0;border-radius:50%;padding:0;overflow:hidden;cursor:pointer;background:transparent}
 .user-colors>input[type="color"]::-webkit-color-swatch-wrapper{padding:0}
 .user-colors .color-dot{width:30px;height:30px;flex:none;border:1px solid var(--line);border-radius:50%;padding:0}
 .palette-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px 12px;justify-items:center;padding:12px 4px}
 .palette-grid button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);padding:0}
-.sheet.expanded{height:90dvh}
 .sheet .actions{display:flex;gap:8px;margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
 .sheet .actions button{flex:1}
 .item-read{cursor:pointer}
@@ -244,7 +242,7 @@ function itemMenu(index){
  const sourceId=cur,e=EV[sourceId],it=e?.items[index];if(!it)return;
  const m=document.createElement('div');m.className='mod sheet-layer';
  m.innerHTML=`<div class="sheet item-menu" role="dialog" aria-modal="true" aria-label="品目の操作">
- <div class="sheet-handle" aria-hidden="true"></div>
+ 
  <div class="menu-title">${esc(it.name||'（品目なし）')}</div>
  <div class="menu-options">
  <button type="button" data-menu="edit">編集</button>
@@ -280,7 +278,7 @@ function itemSheet(index,targetId=cur,initial=null){
  const fresh=index===null,it=fresh?(initial?{...initial}:{name:'',amount:0,payer:'a',type:'shared',undecided:false}):e.items[index];if(!it)return;
  const draft={...it},m=document.createElement('div');m.className='mod sheet-layer';
  m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${fresh?'品目追加':'品目編集'}">
- <div class="sheet-handle" role="button" tabindex="0" aria-label="ボトムシートをドラッグ"></div>
+ 
  <div class="lb">品目</div><input data-field="name" maxlength="40" value="${esc(draft.name)}">
  <div class="lb">金額</div><input data-field="amount" type="text" inputmode="numeric" autocomplete="off" value="${draft.amount||''}" ${draft.undecided?'disabled':''}>
  <label class="amount-check"><input type="checkbox" data-field="undecided" ${draft.undecided?'checked':''}>金額未定</label>
@@ -306,17 +304,6 @@ function itemSheet(index,targetId=cur,initial=null){
    e.items=items;close();if(targetId===cur)render();else toast('保存しました');
   }
  });
- const handle=m.querySelector('.sheet-handle'),sheet=m.querySelector('.sheet');
- let drag=null;
- handle.addEventListener('pointerdown',ev=>{drag={y:ev.clientY,dy:0};handle.setPointerCapture(ev.pointerId)});
- handle.addEventListener('pointermove',ev=>{if(!drag)return;drag.dy=ev.clientY-drag.y;sheet.style.transform=`translateY(${Math.max(0,drag.dy)}px)`});
- const finish=()=>{if(!drag)return;const dy=drag.dy;drag=null;sheet.style.transform='';if(dy>110)close();else if(dy< -45)sheet.classList.add('expanded');else if(dy>45)sheet.classList.remove('expanded')};
- handle.addEventListener('pointerup',finish);handle.addEventListener('pointercancel',finish);
- let touchY=null,touchDelta=0;
- handle.addEventListener('touchstart',ev=>{if(ev.touches.length!==1)return;touchY=ev.touches[0].clientY;touchDelta=0;drag=null},{passive:true});
- handle.addEventListener('touchmove',ev=>{if(touchY===null)return;ev.preventDefault();touchDelta=ev.touches[0].clientY-touchY;sheet.style.transform=`translateY(${Math.max(0,touchDelta)}px)`},{passive:false});
- handle.addEventListener('touchend',()=>{if(touchY===null)return;touchY=null;sheet.style.transform='';if(touchDelta>110)close();else if(touchDelta< -45)sheet.classList.add('expanded');else if(touchDelta>45)sheet.classList.remove('expanded');touchDelta=0});
- handle.addEventListener('touchcancel',()=>{touchY=null;sheet.style.transform=''})
  document.body.appendChild(m);
 }
 
@@ -330,7 +317,7 @@ async function saveSet(){render();try{await db.doc(P+'/_settings').set(await sea
 function ask(msg,ok='削除',primary=false){return new Promise(r=>{const m=document.createElement('div');m.className='mod';m.innerHTML=`<div class="box"><p>${esc(msg)}</p><div class="row"><button data-v="0" style="flex:1">キャンセル</button><button class="${primary?'p':'rd'}" data-v="1" style="flex:1">${esc(ok)}</button></div></div>`;m.onclick=e=>{const b=e.target.closest('button');if(b||e.target===m){m.remove();r(!!b&&b.dataset.v==='1')}};document.body.appendChild(m)})}
 function confirmSheet(msg,ok='削除',primary=false,onConfirm=null){return new Promise(resolve=>{
  const m=document.createElement('div');m.className='mod sheet-layer';
- m.innerHTML=`<div class="sheet confirm-sheet" role="dialog" aria-modal="true" aria-label="確認"><div class="sheet-handle" aria-hidden="true"></div><p>${esc(msg)}</p><div class="actions"><button type="button" data-confirm="0">キャンセル</button><button type="button" class="${primary?'p':'rd'}" data-confirm="1">${esc(ok)}</button></div></div>`;
+ m.innerHTML=`<div class="sheet confirm-sheet" role="dialog" aria-modal="true" aria-label="確認"><p>${esc(msg)}</p><div class="actions"><button type="button" data-confirm="0">キャンセル</button><button type="button" class="${primary?'p':'rd'}" data-confirm="1">${esc(ok)}</button></div></div>`;
  const done=v=>{m.remove();resolve(v)};
  let saving=false;
  m.addEventListener('click',async ev=>{if(saving)return;const b=ev.target.closest('[data-confirm]');if(!b){if(ev.target===m)done(false);return}
