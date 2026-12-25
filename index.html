@@ -9,7 +9,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151b;--card:#1b2029;--fg:#e8ebf2;--mut:#98a0b3;--line:#2b3240;--ac:#6b9bff;--ng:#ff6b6e;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#12151b;--card:#1b2029;--fg:#e8ebf2;--mut:#98a0b3;--line:#2b3240;--ac:#6b9bff;--ng:#ff6b6e;color-scheme:dark}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 html,body{height:100%}
 main{max-width:640px;margin:0 auto;padding:0 14px;height:100%;display:flex;flex-direction:column}
 .hd{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);height:49px}.hd.nb{border-bottom:0}.hd .pl{flex:none}.hd .hn{flex:1;min-width:0;height:36px}
@@ -77,10 +77,11 @@ input,select,textarea{font-size:16px}
   .amount-check{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer}
   .amount-check input{width:18px;height:18px;flex:none;accent-color:var(--ac)}
   .sheet input:disabled{opacity:.45}
+  .item-read .amount.undecided-label{font-size:13px}
+  .copy-target{display:block;width:100%;text-align:left;margin:8px 0;padding:12px}
 .item-read .row{justify-content:space-between;gap:12px}
 .item-read .name{font-weight:600;min-width:0;overflow-wrap:anywhere}
 .item-read .amount{white-space:nowrap;font-weight:600}
-  .item-read .amount.undecided-label{font-size:13px}
 
 .item-read .payer-pill{display:inline-block;padding:1.2px 5.4px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5;vertical-align:baseline}
 .item-read .payer-pill[data-payer="a"]{background:var(--payer-a,#008f5d);color:#fff}
@@ -232,6 +233,20 @@ function showPalette(key){if(!['colorA','colorB'].includes(key))return;
  m.addEventListener('click',ev=>{const b=ev.target.closest('button');if(b?.dataset.palette){S[key]=b.dataset.palette;applyChoiceColor();m.remove();saveSet()}else if(ev.target===m||b?.dataset.dismiss)m.remove()});
  document.body.appendChild(m);
 }
+function copyItemToEvent(sourceId,item){
+ const targets=ORDER.filter(id=>EV[id]);
+ const m=document.createElement('div');m.className='mod sheet-layer';
+ m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="コピー先イベントを選択">
+ <div class="big" style="margin-bottom:12px">コピー先イベントを選択</div>
+ <div class="mut" style="margin-bottom:12px">『${esc(item.name||'（品目なし）')}』をコピー</div>
+ ${targets.map(id=>`<button type="button" class="copy-target" data-copy-id="${esc(id)}">${esc(EV[id].name||'（名称なし）')}${id===sourceId?'（現在のイベント）':''}</button>`).join('')}
+ <button type="button" data-copy-cancel="1" style="width:100%;margin-top:12px">キャンセル</button></div>`;
+ m.addEventListener('click',ev=>{if(ev.target===m||ev.target.closest('[data-copy-cancel]'))return m.remove();
+ const b=ev.target.closest('[data-copy-id]');if(!b)return;
+ const id=b.dataset.copyId;if(!EV[id]||!EV[sourceId]||!EV[sourceId].items.includes(item))return m.remove();
+ EV[id].items.push({...item});m.remove();save(id,id!==cur);toast('コピーしました');});
+ document.body.appendChild(m);
+}
 function itemSheet(index){
  const e=EV[cur];if(!e)return;
  const fresh=index===null,it=fresh?{name:'',amount:0,payer:'a',type:'shared',undecided:false}:e.items[index];if(!it)return;
@@ -240,20 +255,22 @@ function itemSheet(index){
  <div class="sheet-handle" role="button" tabindex="0" aria-label="ボトムシートをドラッグ"></div>
  <div class="lb">品目</div><input data-field="name" maxlength="40" value="${esc(draft.name)}">
  <div class="lb">金額</div><input data-field="amount" type="text" inputmode="numeric" autocomplete="off" value="${draft.amount||''}" ${draft.undecided?'disabled':''}>
-   <label class="amount-check"><input type="checkbox" data-field="undecided" ${draft.undecided?'checked':''}>金額未定</label>
+ <label class="amount-check"><input type="checkbox" data-field="undecided" ${draft.undecided?'checked':''}>金額未定</label>
  <div class="lb">誰が</div><div class="sg">${['a','b'].map(k=>`<button type="button" data-choice="payer" data-value="${k}" class="${draft.payer===k?'on':''}">${esc(S[k])}</button>`).join('')}</div>
  <div class="lb">何を</div><div class="sg">${[['full','相手の分'],['shared','共用分']].map(([k,v])=>`<button type="button" data-choice="type" data-value="${k}" class="${draft.type===k?'on':''}">${v}</button>`).join('')}</div>
+ ${fresh?'':'<button type="button" data-sheet="copy" style="width:100%;margin-top:18px">品目をコピー</button>'}
  <div class="actions"><button type="button" data-sheet="cancel">キャンセル</button><button type="button" class="p" data-sheet="save">保存</button></div></div>`;
  const close=()=>m.remove();
- m.addEventListener('change',ev=>{if(ev.target.dataset.field==='undecided'){const amount=m.querySelector('[data-field="amount"]');amount.disabled=ev.target.checked}});
-   m.addEventListener('input',ev=>{if(ev.target.dataset.field==='amount')ev.target.value=ev.target.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'')});
+ m.addEventListener('change',ev=>{if(ev.target.dataset.field==='undecided')m.querySelector('[data-field="amount"]').disabled=ev.target.checked});
+ m.addEventListener('input',ev=>{if(ev.target.dataset.field==='amount')ev.target.value=ev.target.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'')});
  m.addEventListener('click',ev=>{if(ev.target===m)return close();const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.choice){draft[b.dataset.choice]=b.dataset.value;m.querySelectorAll(`[data-choice="${b.dataset.choice}"]`).forEach(x=>x.classList.toggle('on',x===b));return}
   if(b.dataset.sheet==='cancel')return close();
+  if(b.dataset.sheet==='copy'){if(e.items[index]!==it)return close();close();return copyItemToEvent(cur,it)}
   if(b.dataset.sheet==='save'){
    draft.name=m.querySelector('[data-field="name"]').value.slice(0,40);
+   draft.amount=Math.max(0,Math.round(+m.querySelector('[data-field="amount"]').value||0));
    draft.undecided=m.querySelector('[data-field="undecided"]').checked;
-     draft.amount=Math.max(0,Math.round(+m.querySelector('[data-field="amount"]').value||0));
    if(!EV[cur]||EV[cur]!==e)return close();
    if(fresh)e.items.push(draft);else if(e.items[index]===it)Object.assign(it,draft);else return close();
    close();save(cur);
