@@ -238,36 +238,32 @@ function itemMenu(index){
  const sourceId=cur,e=EV[sourceId],it=e?.items[index];if(!it)return;
  const m=document.createElement('div');m.className='mod sheet-layer';
  m.innerHTML=`<div class="sheet item-menu" role="dialog" aria-modal="true" aria-label="品目の操作">
- <div class="sheet-handle" aria-hidden="true"></div>
- <div class="big" style="margin-bottom:12px;overflow-wrap:anywhere">${esc(it.name||'（品目なし）')}</div>
- <button type="button" data-menu="edit">編集</button>
- <button type="button" data-menu="copy">コピーして新規作成</button>
+ <div class="sheet-handle" aria-hidden="true"></div><div class="big" style="margin-bottom:12px;overflow-wrap:anywhere">${esc(it.name||'（品目なし）')}</div>
+ <button type="button" data-menu="edit">編集</button><button type="button" data-menu="copy">コピーして新規作成</button>
  <button type="button" class="d" data-menu="delete">削除</button>
  <button type="button" data-menu="cancel" style="text-align:center;border:1px solid var(--line);border-radius:8px;margin-top:16px">キャンセル</button></div>`;
- m.addEventListener('click',async ev=>{
-  if(ev.target===m){m.remove();return}
-  const b=ev.target.closest('[data-menu]');if(!b)return;
-  const action=b.dataset.menu;m.remove();
-  if(action==='cancel'||EV[sourceId]?.items[index]!==it)return;
-  if(action==='edit')return itemSheet(index,sourceId);
-  if(action==='copy')return copyTargetPopup(sourceId,it);
-  if(action==='delete'&&await confirmSheet(`『${it.name||'（名称なし）'}』を削除しますか？`)){
-   if(EV[sourceId]?.items[index]!==it)return;
-   e.items.splice(index,1);save(sourceId);
-  }
+ m.addEventListener('click',async ev=>{if(ev.target===m){m.remove();return}const b=ev.target.closest('[data-menu]');if(!b)return;
+ const action=b.dataset.menu;if(action==='cancel')return m.remove();if(EV[sourceId]?.items[index]!==it)return m.remove();
+ if(action==='edit'){m.remove();return itemSheet(index,sourceId)}
+ if(action==='copy'){m.remove();return copyTargetPopup(sourceId,it)}
+ if(action==='delete'){
+  const ok=await confirmSheet(`『${it.name||'（名称なし）'}』を削除しますか？`,'削除',false,async()=>{
+   if(EV[sourceId]?.items[index]!==it)return false;
+   const items=e.items.filter((_,i)=>i!==index);
+   return persistEvent(sourceId,{...e,items});
+  });
+  if(ok){e.items.splice(index,1);render()}m.remove();
+ }
  });document.body.appendChild(m);
 }
 function copyTargetPopup(sourceId,it){
  const ids=ORDER.filter(id=>EV[id]);if(!ids.length)return;
  const m=document.createElement('div');m.className='mod';
- m.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="コピー先イベントを選択">
- <p>追加先のイベントを選択</p>
+ m.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="コピー先イベントを選択"><p>追加先のイベントを選択</p>
  <select data-copy-target style="width:100%;margin:8px 0 16px">${ids.map(id=>`<option value="${esc(id)}" ${id===sourceId?'selected':''}>${esc(EV[id].name||'（名称なし）')}</option>`).join('')}</select>
  <div class="row"><button type="button" data-copy="cancel" style="flex:1">キャンセル</button><button type="button" class="p" data-copy="next" style="flex:1">次へ</button></div></div>`;
  m.addEventListener('click',ev=>{if(ev.target===m){m.remove();return}const b=ev.target.closest('[data-copy]');if(!b)return;
-  const id=m.querySelector('[data-copy-target]').value;m.remove();
-  if(b.dataset.copy==='next'&&EV[id])itemSheet(null,id,{...it});
- });document.body.appendChild(m);
+ const id=m.querySelector('[data-copy-target]').value;m.remove();if(b.dataset.copy==='next'&&EV[id])itemSheet(null,id,{...it});});document.body.appendChild(m);
 }
 function itemSheet(index,targetId=cur,initial=null){
  const e=EV[targetId];if(!e)return;
@@ -281,19 +277,23 @@ function itemSheet(index,targetId=cur,initial=null){
  <div class="lb">誰が</div><div class="sg">${['a','b'].map(k=>`<button type="button" data-choice="payer" data-value="${k}" class="${draft.payer===k?'on':''}">${esc(S[k])}</button>`).join('')}</div>
  <div class="lb">何を</div><div class="sg">${[['full','相手の分'],['shared','共用分']].map(([k,v])=>`<button type="button" data-choice="type" data-value="${k}" class="${draft.type===k?'on':''}">${v}</button>`).join('')}</div>
  <div class="actions"><button type="button" data-sheet="cancel">キャンセル</button><button type="button" class="p" data-sheet="save">保存</button></div></div>`;
- const close=()=>m.remove();
+ let savingItem=false;const close=()=>{if(!savingItem)m.remove()};
  m.addEventListener('change',ev=>{if(ev.target.dataset.field==='undecided')m.querySelector('[data-field="amount"]').disabled=ev.target.checked});
  m.addEventListener('input',ev=>{if(ev.target.dataset.field==='amount')ev.target.value=ev.target.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'')});
- m.addEventListener('click',ev=>{if(ev.target===m)return close();const b=ev.target.closest('button');if(!b)return;
+ m.addEventListener('click',async ev=>{if(savingItem)return;if(ev.target===m)return close();const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.choice){draft[b.dataset.choice]=b.dataset.value;m.querySelectorAll(`[data-choice="${b.dataset.choice}"]`).forEach(x=>x.classList.toggle('on',x===b));return}
   if(b.dataset.sheet==='cancel')return close();
   if(b.dataset.sheet==='save'){
    draft.name=m.querySelector('[data-field="name"]').value.slice(0,40);
    draft.amount=Math.max(0,Math.round(+m.querySelector('[data-field="amount"]').value||0));
    draft.undecided=m.querySelector('[data-field="undecided"]').checked;
-   if(!EV[targetId]||EV[targetId]!==e)return close();
-   if(fresh)e.items.push(draft);else if(e.items[index]===it)Object.assign(it,draft);else return close();
-   close();save(targetId,targetId!==cur);
+   if(!EV[targetId]||EV[targetId]!==e||(!fresh&&e.items[index]!==it))return close();
+   const btn=b;savingItem=true;btn.disabled=true;btn.textContent='保存中…';
+   const items=fresh?[...e.items,{...draft}]:e.items.map((v,i)=>i===index?{...draft}:v);
+   const ok=await persistEvent(targetId,{...e,items});
+   savingItem=false;btn.disabled=false;btn.textContent='保存';
+   if(!ok)return;
+   e.items=items;close();if(targetId===cur)render();else toast('保存しました');
   }
  });
  const handle=m.querySelector('.sheet-handle'),sheet=m.querySelector('.sheet');
@@ -310,14 +310,26 @@ function itemSheet(index,targetId=cur,initial=null){
  document.body.appendChild(m);
 }
 
+async function persistEvent(id,data,keepUpdated=false){
+ try{await db.doc(P+'/'+id).set(await seal({...data,updated:keepUpdated?data.updated:Date.now()}));return true}
+ catch(e){console.error('保存失敗',e);toast('保存に失敗しました。もう一度お試しください');return false}
+}
+async function persistDelete(id){try{await db.doc(P+'/'+id).delete();return true}catch(e){console.error('削除失敗',e);toast('削除に失敗しました。もう一度お試しください');return false}}
 async function save(id,nr,keepUpdated=false){const e=EV[id];if(!e)return;if(!keepUpdated)e.updated=Date.now();updateOrder();if(!nr)render();const d=await seal(e);if(!EV[id])return;try{await db.doc(P+'/'+id).set(d)}catch{toast('保存に失敗しました')}}
 async function saveSet(){render();try{await db.doc(P+'/_settings').set(await seal(S))}catch{toast('保存に失敗しました')}}
 function ask(msg,ok='削除',primary=false){return new Promise(r=>{const m=document.createElement('div');m.className='mod';m.innerHTML=`<div class="box"><p>${esc(msg)}</p><div class="row"><button data-v="0" style="flex:1">キャンセル</button><button class="${primary?'p':'rd'}" data-v="1" style="flex:1">${esc(ok)}</button></div></div>`;m.onclick=e=>{const b=e.target.closest('button');if(b||e.target===m){m.remove();r(!!b&&b.dataset.v==='1')}};document.body.appendChild(m)})}
-function confirmSheet(msg,ok='削除',primary=false){return new Promise(resolve=>{
+function confirmSheet(msg,ok='削除',primary=false,onConfirm=null){return new Promise(resolve=>{
  const m=document.createElement('div');m.className='mod sheet-layer';
  m.innerHTML=`<div class="sheet confirm-sheet" role="dialog" aria-modal="true" aria-label="確認"><div class="sheet-handle" aria-hidden="true"></div><p>${esc(msg)}</p><div class="actions"><button type="button" data-confirm="0">キャンセル</button><button type="button" class="${primary?'p':'rd'}" data-confirm="1">${esc(ok)}</button></div></div>`;
  const done=v=>{m.remove();resolve(v)};
- m.addEventListener('click',ev=>{const b=ev.target.closest('[data-confirm]');if(b)done(b.dataset.confirm==='1');else if(ev.target===m)done(false)});
+ let saving=false;
+ m.addEventListener('click',async ev=>{if(saving)return;const b=ev.target.closest('[data-confirm]');if(!b){if(ev.target===m)done(false);return}
+ if(b.dataset.confirm!=='1')return done(false);
+ if(!onConfirm)return done(true);
+ saving=true;b.disabled=true;const text=b.textContent;b.textContent='処理中…';
+ let ok=false;try{ok=await onConfirm()}catch(e){console.error(e);toast('処理に失敗しました')}
+ saving=false;b.disabled=false;b.textContent=text;if(ok)done(true);
+ });
  document.body.appendChild(m);
 })}
 function askText(title){return new Promise(r=>{const m=document.createElement('div');m.className='mod';m.innerHTML=`<div class="box"><p>${esc(title)}</p><div class="row" style="margin-top:0"><input id="mtx" maxlength="40"></div><div class="row"><button data-v="0" style="flex:1">キャンセル</button><button class="p" data-v="1" style="flex:1">OK</button></div></div>`;
@@ -353,7 +365,7 @@ app.addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=
  sw.dx=dx;sw.c.style.transform=`translateX(${dx}px)`;sw.c.style.opacity=1-Math.min(.6,Math.abs(dx)/300)});
 async function swEnd(){if(!sw)return;const{c,on,dx}=sw;sw=null;if(!on)return;swiped=true;setTimeout(()=>swiped=false,80);
  c.style.transition='transform .2s,opacity .2s';c.style.transform='';c.style.opacity='';if(Math.abs(dx)<100)return;
- if(c.dataset.k==='ev'){const id=c.dataset.id;if(await confirmSheet(`『${EV[id]?.name}』を削除しますか？`)){delete EV[id];updateOrder();render();try{await db.doc(P+'/'+id).delete()}catch{toast('削除に失敗しました')}}}
+ if(c.dataset.k==='ev'){const id=c.dataset.id;if(await confirmSheet(`『${EV[id]?.name}』を削除しますか？`,'削除',false,()=>persistDelete(id))){delete EV[id];updateOrder();render()}}
  else{const e=EV[cur],i=+c.dataset.i,it=e?.items[i];if(it&&await confirmSheet(`『${it.name||'（名称なし）'}』を削除しますか？`)){e.items.splice(i,1);save(cur)}}}
 app.addEventListener('pointerup',swEnd);app.addEventListener('pointercancel',swEnd);
 app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,d=b.dataset,e=EV[cur];
@@ -363,7 +375,7 @@ app.addEventListener('click',ev=>{if(swiped||lpd)return;const b=ev.target.closes
  if(a==='logout')return logout();
  if(a==='newev')return askText('イベント名').then(n=>{if(!n)return;const id=crypto.randomUUID().slice(0,8);EV[id]={name:n,created:Date.now(),items:[]};navigate('edit',id);save(id)});
  if(a==='set')return navigate('set')
- if(a==='chk'){const v=EV[d.id];if(!v)return;const next=b.checked;b.checked=!!v.done;return confirmSheet(`『${v.name||'（名称なし）'}』${next?'を清算済みにしますか？':'の清算済みを解除しますか？'}`,'OK',true).then(ok=>{if(ok&&EV[d.id]){EV[d.id].done=next;save(d.id,false,true)}})}
+ if(a==='chk'){const v=EV[d.id];if(!v)return;const next=b.checked;b.checked=!!v.done;return confirmSheet(`『${v.name||'（名称なし）'}』${next?'を清算済みにしますか？':'の清算済みを解除しますか？'}`,'OK',true,()=>persistEvent(d.id,{...v,done:next},true)).then(ok=>{if(ok&&EV[d.id]){EV[d.id].done=next;render()}})}
  if(a==='edit'){navigate('edit',d.id);const v=EV[cur],k=v.items.filter(it=>(it.name||'').trim());if(k.length!==v.items.length){v.items=k;return save(cur)}return render()}
  if(a==='back'){if(view==='edit'&&e&&!(e.name||'').trim()){const id=cur;delete EV[id];updateOrder();Promise.resolve(db.doc(P+'/'+id).delete()).catch(()=>{})}return history.back()}
  if(a==='eye'){const i=$('#npw');i.type=i.type==='password'?'text':'password';return}
